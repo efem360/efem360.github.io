@@ -60,3 +60,68 @@
 :is(.debugbot-shell,.debugbot-panel)[data-pose="tablet-think"] .debugbot-sprite{background-position:100% 0}
 
 .debugbot-heading .debugbot-panel-avatar{display:block;width:56px;height:56px;flex:0 0 56px;border-radius:13px;background-color:#1a3548;border:1px solid #4a7c89;box-shadow:0 0 14px #8bf5e117}.debugbot-heading h2{flex:1}@media(max-width:760px){.debugbot-heading .debugbot-panel-avatar{width:43px;height:43px;flex-basis:43px}}
+
+/* Freestanding character: no capsule, button frame, backdrop or duplicate avatar. */
+.debugbot-shell{--bot-size:82px;z-index:39;isolation:auto;contain:layout style;transition:transform 2.5s cubic-bezier(.37,0,.4,1)}
+.debugbot-toggle,.debugbot-dock{background:none!important;border:0!important;border-radius:0!important;box-shadow:none!important;padding:0;outline:0;overflow:visible}
+.debugbot-toggle:hover,.debugbot-toggle:focus-visible,.debugbot-dock:focus-visible{background:none!important;border:0!important;box-shadow:none!important}
+.debugbot-toggle:focus-visible,.debugbot-dock:focus-visible{outline:2px dashed #8bf5e1;outline-offset:3px;border-radius:12px!important}
+.debugbot-sprite{filter:drop-shadow(0 4px 5px #0008)}
+.debugbot-dock{width:42px;height:42px}
+.debugbot-shell.no-travel{transition:none}
+.debugbot-panel,.debugbot-bubble{position:fixed;inset:auto;z-index:40;width:max-content;max-width:min(240px,calc(100vw - 24px));min-width:0;max-height:none;overflow:visible;overscroll-behavior:auto;padding:9px 11px;border:1px solid #6999a5;border-radius:14px;background:#112638;color:#e2eff9;font-size:12px;line-height:1.35;box-shadow:0 5px 20px #0006}
+.debugbot-bubble{z-index:38;max-width:min(172px,calc(100vw - 24px));padding:7px 10px;font-size:11.5px}
+.debugbot-panel::after,.debugbot-bubble::after{content:"";position:absolute;width:10px;height:10px;background:#112638;transform:rotate(45deg);pointer-events:none}
+:is(.debugbot-panel,.debugbot-bubble)[data-side="left"]::after{right:-6px;top:var(--pointer-y,50%);border-top:1px solid #6999a5;border-right:1px solid #6999a5}
+:is(.debugbot-panel,.debugbot-bubble)[data-side="right"]::after{left:-6px;top:var(--pointer-y,50%);border-bottom:1px solid #6999a5;border-left:1px solid #6999a5}
+:is(.debugbot-panel,.debugbot-bubble)[data-side="above"]::after{bottom:-6px;left:var(--pointer-x,50%);border-right:1px solid #6999a5;border-bottom:1px solid #6999a5}
+:is(.debugbot-panel,.debugbot-bubble)[data-side="below"]::after{top:-6px;left:var(--pointer-x,50%);border-top:1px solid #6999a5;border-left:1px solid #6999a5}
+.debugbot-panel{width:min(238px,calc(100vw - 24px));max-width:none}
+.debugbot-heading{display:flex;justify-content:flex-end;align-items:center;gap:4px;margin:0 0 4px}
+.debugbot-heading h2{position:absolute!important;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+.debugbot-heading .debugbot-panel-avatar{display:none}
+.debugbot-controls{display:flex;align-items:center;gap:3px;margin:0}
+.debugbot-panel .debugbot-controls button,.debugbot-panel .debugbot-close{display:grid;place-items:center;border:0;background:none;color:#b7d6df;width:22px;height:22px;min-width:22px;padding:0;font-size:15px;line-height:1;text-align:center;border-radius:5px}
+.debugbot-panel .debugbot-controls button:hover,.debugbot-panel .debugbot-close:hover{background:#285064;color:#e5f8fa}
+.debugbot-panel .debugbot-controls button:disabled{opacity:.45;cursor:default}
+.debugbot-tabs{display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin:0 0 6px;padding:0 0 6px;border-bottom:1px solid #35566a}
+.debugbot-tabs button{flex:1 1 auto;max-width:none;white-space:normal;padding:4px 6px;font-size:10.5px;line-height:1.25;background:transparent;border:1px solid #4b7182;border-radius:6px;text-align:center}
+.debugbot-tabs button:last-child{flex:0 0 auto;min-width:25px}
+.debugbot-tabs button[aria-pressed="true"]{background:#245449;border-color:#80cbbd;color:#d1fff1}
+.debugbot-content{max-height:min(200px,calc(100dvh - 115px));overflow:auto;scrollbar-width:thin;padding:0 1px 1px}
+.debugbot-content h3{font-size:11px;line-height:1.2;margin:0 0 4px;color:#b9d8e3}
+.debugbot-content p{font-size:12px;line-height:1.35;margin:0 0 6px}
+.debugbot-content code{font-size:11px;padding:5px 6px;margin:0 0 6px;border-radius:6px}
+.debugbot-options{display:flex;align-items:stretch;flex-wrap:wrap;gap:4px;margin:0 0 5px}
+.debugbot-options button{flex:1 1 auto;text-align:center;min-width:32px;font-size:12px;padding:5px 5px;border-radius:6px}
+.debugbot-feedback{padding:5px 6px;margin:5px 0;font-size:11px;line-height:1.3;border-radius:6px}
+.debugbot-content .debugbot-next{display:inline-block;width:auto;margin:4px 0 0;padding:4px 9px;font-size:11px;border-radius:6px}
+.debugbot-links{display:flex;flex-wrap:wrap;align-items:center;gap:5px}
+.debugbot-links a{padding:4px 8px;font-size:11px;border-radius:6px}
+@media(max-width:760px){.debugbot-shell{--bot-size:59px}.debugbot-panel{width:min(225px,calc(100vw - 24px));padding:8px 9px}.debugbot-bubble{max-width:150px}.debugbot-content{max-height:min(190px,calc(100dvh - 115px))}}
+@media(prefers-reduced-motion:reduce){.debugbot-shell{transition:none!important}}
+/* Warm, tiny character speech balloon, separate from the site's card visual language. */
+.debugbot-panel,.debugbot-bubble{border:1px solid #ca9b60;background:#fff1d9;color:#3c2b1c;border-radius:18px;box-shadow:0 4px 14px #0005}
+.debugbot-panel::after,.debugbot-bubble::after{background:#fff1d9}
+:is(.debugbot-panel,.debugbot-bubble)[data-side="left"]::after{border-color:#ca9b60}
+:is(.debugbot-panel,.debugbot-bubble)[data-side="right"]::after{border-color:#ca9b60}
+:is(.debugbot-panel,.debugbot-bubble)[data-side="above"]::after{border-color:#ca9b60}
+:is(.debugbot-panel,.debugbot-bubble)[data-side="below"]::after{border-color:#ca9b60}
+.debugbot-panel{width:min(232px,calc(100vw - 24px));padding:8px 10px}
+.debugbot-panel .debugbot-controls button,.debugbot-panel .debugbot-close{color:#795329}
+.debugbot-panel .debugbot-controls button:hover,.debugbot-panel .debugbot-close:hover{background:#f6dcb4;color:#4b311d}
+.debugbot-tabs{border-color:#dbba8e;margin-bottom:5px;padding-bottom:5px}
+.debugbot-tabs button,.debugbot-panel button{color:#4b321d;border:1px solid #d2ac7b;background:#ffe7c3}
+.debugbot-tabs button[aria-pressed="true"]{background:#f2ca91;color:#3d2918;border-color:#bd8d52}
+.debugbot-panel button:hover,.debugbot-panel button:focus-visible,.debugbot-panel a:focus-visible{border-color:#9b6028;outline:2px solid #b7793b;outline-offset:1px}
+.debugbot-content h3{color:#7b582e}.debugbot-content code{background:#f3dfbd;border-color:#d0ac78;color:#392819}
+.debugbot-feedback.correct{background:#dce9ca;color:#25472b;border-color:#87a96b}
+.debugbot-feedback.wrong{background:#f8d8c9;color:#6c3023;border-color:#cd9a82}
+.debugbot-options button[aria-pressed="true"]{border-color:#a47743;background:#f1d09c}
+.debugbot-links a{color:#513718;border-color:#c9a26e;background:#ffe7c3}
+.debugbot-links a:hover{border-color:#9b6028}
+@media(max-width:760px){.debugbot-panel{width:min(214px,calc(100vw - 24px));padding:7px 8px}}
+
+.debugbot-shell{--bot-size:76px}.debugbot-panel .debugbot-controls button,.debugbot-panel .debugbot-close{width:24px;height:24px;min-width:24px}@media(max-width:760px){.debugbot-shell{--bot-size:59px}}
+
+.debugbot-content p{color:#3c2b1c!important}.debugbot-bubble{color:#3c2b1c}

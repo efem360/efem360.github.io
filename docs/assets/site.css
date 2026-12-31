@@ -315,3 +315,61 @@ html[dir="rtl"] .country-status,html[dir="rtl"] .language-status{text-align:righ
 .project-card.maps .maps-metrics>.maps-proof time{line-height:1}
 .project-card.instagram .ig-scope{margin-top:15px;margin-bottom:auto}
 @media(max-width:760px){.project-card.instagram .ig-scope{margin-top:7px;margin-bottom:0}}
+
+/* Same canonical project-card shell/content/card-links as the four established projects. */
+.project-card.maps-standard{--project:#8bf1bf}
+.project-card.instagram-standard{--project:#e6a9db}
+.maps-standard .project-content h3{direction:inherit;text-align:start}
+.project-proof{margin:0 0 12px}
+.project-performance-note{font-size:12px;font-weight:650;color:var(--project);margin:0 0 7px}
+.project-performance-note summary{cursor:pointer;line-height:1.4}
+.project-performance-note summary small{font-size:10px;font-weight:500;color:#a9bacf}
+.project-performance-note p{font-size:11px;color:#a9bacf;margin:4px 0 0;line-height:1.4;overflow-wrap:anywhere}
+.project-figures{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px 18px;margin:0}
+.project-figures>div{display:flex;flex-direction:column-reverse;gap:2px;min-width:0}
+.project-figures dd{margin:0;font-size:14px;font-weight:800;line-height:1.2;color:var(--project);font-variant-numeric:tabular-nums}
+.project-figures dt,.project-feature-list li{color:#c1d8e9;font-size:12px;font-weight:650;line-height:1.5;overflow-wrap:anywhere}
+.project-feature-list{list-style:none;padding:0}
+.project-feature-list li::before{content:"·";color:var(--project);margin-inline-end:5px}
+.instagram-standard #instagram-panel{scroll-margin-top:100px}
+.instagram-standard #instagram-panel:focus-visible{outline:2px solid var(--project);outline-offset:4px}
+
+@media(min-width:1000px){.project-figures{grid-template-columns:repeat(4,minmax(0,1fr));gap:5px 10px}}
+.project-proof{margin-bottom:8px}.project-performance-note{margin-bottom:5px}
+
+/* Identical shared card shell and typography: additional content fits the existing footer rhythm. */
+.project-case-links{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;gap:6px 10px}
+.project-case-links .project-performance-note{margin:0}
+.project-case-links>.card-main{align-self:start;white-space:normal;text-align:end}
+.project-case-links .project-figures{grid-column:1/-1;margin:0;gap:5px 10px}
+.project-figures>div{flex-direction:row-reverse;justify-content:flex-end;align-items:baseline;gap:5px}
+.project-figures dt{font-size:11px;font-weight:600;line-height:1.3}
+.project-figures dd{font-size:14px;font-weight:800;line-height:1.2;flex:0 0 auto}
+@media(max-width:760px){.project-case-links{grid-template-columns:minmax(0,1fr) auto;gap:6px 8px}.project-case-links .project-figures{gap:6px 10px}}
+
+/* Public KPI body height: horizontal values/labels, natural compact non-stretched cards. */
+.stats-grid{align-items:start;gap:7px;padding:7px}
+.store-stat{padding:8px 9px;gap:5px;min-height:0;align-self:start}
+.store-stat h3{font-size:12px;line-height:1.25;padding-bottom:4px}
+.store-stat dl{gap:4px 7px}
+.store-stat.greasy dl,.store-stat.firefox dl{grid-template-columns:1fr}
+.stat-metric{flex-direction:row-reverse;justify-content:flex-end;align-items:baseline;gap:5px}
+.stat-metric dd{font-size:20px;letter-spacing:-.02em;line-height:1.1;flex:0 0 auto}
+.stat-metric dt{font-size:10.5px;line-height:1.2}
+.store-stat .stat-unavailable{font-size:11px;min-height:0;gap:6px;line-height:1.3}
+@media(max-width:760px){.stats-grid{gap:6px;padding:6px}.store-stat{padding:8px;gap:5px}.store-stat dl{grid-template-columns:1fr;gap:4px}.stat-metric dd{font-size:19px}.stat-metric dt{font-size:10.5px}}
+
+/* The site's only visible footer content is the requested quote. */
+.footer.quote-footer{display:grid;place-items:center;text-align:center;padding:24px 12px 30px;gap:0}
+.footer.quote-footer p{margin:0;color:#b5cbd9;font-size:clamp(12px,1.5vw,14px);font-weight:580;letter-spacing:.035em;line-height:1.6;max-width:100%;overflow-wrap:anywhere}
+.about-analytics-settings{margin-top:13px;padding-top:12px;border-top:1px solid #31475f}
+.about-analytics-settings p{font-size:12px!important;line-height:1.5!important;color:#a9bacf;margin:0!important}
+.about-analytics-settings .analytics-preferences{padding:5px 9px;margin-top:7px;font-size:11px}
+/* Dense metric groups retain readable value/label hierarchy without tall rows. */
+.store-stat.greasy dl{grid-template-columns:repeat(3,minmax(0,1fr))}
+.store-stat.firefox dl{grid-template-columns:repeat(2,minmax(0,1fr))}
+.store-stat.greasy .stat-metric,.store-stat.firefox .stat-metric{flex-direction:column-reverse;align-items:flex-start;gap:2px}
+@media(max-width:760px){.store-stat.greasy dl{grid-template-columns:repeat(3,minmax(0,1fr))}.store-stat.firefox dl,.store-stat.ytmh dl{grid-template-columns:repeat(2,minmax(0,1fr))}.store-stat.ytmh .stat-metric{flex-direction:column-reverse;align-items:flex-start;gap:2px}}
+.project-figures>div{flex-direction:column-reverse;align-items:flex-start;gap:3px}
+.project-figures dt{overflow-wrap:normal;word-break:normal}
+.footer.quote-footer{grid-template-columns:minmax(0,1fr);justify-content:center}

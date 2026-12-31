@@ -19,15 +19,15 @@
   const bubble=make('div','debugbot-bubble');bubble.hidden=true;bubble.setAttribute('aria-hidden','true');
   const panel=make('section','debugbot-panel');panel.id='debugbot-panel';panel.hidden=true;panel.setAttribute('aria-labelledby','debugbot-title');
   const heading=make('div','debugbot-heading');const title=make('h2',undefined,'Debug Bot');title.id='debugbot-title';
-  const close=button('debugbot-close','×',closeText);const avatar=make('span','debugbot-sprite debugbot-panel-avatar');avatar.setAttribute('aria-hidden','true');heading.append(avatar,title,close);panel.dataset.pose='idle';
-  const controls=make('div','debugbot-controls');const pause=button('',pauseText),minimize=button('',minimizeText);controls.append(pause,minimize);
-  const tabs=make('div','debugbot-tabs');const tipTab=button('',tipText),quizTab=button('',quizText),profileTab=button('',profilesText);tabs.append(tipTab,quizTab,profileTab);
-  const content=make('div','debugbot-content');panel.append(heading,controls,tabs,content);
+  const close=button('debugbot-close','×',closeText);close.title=closeText;heading.append(title);panel.dataset.pose='idle';
+  const controls=make('div','debugbot-controls');const pause=button('','Ⅱ',pauseText),minimize=button('','−',minimizeText);minimize.title=minimizeText;controls.append(pause,minimize,close);heading.append(controls);
+  const tabs=make('div','debugbot-tabs');const tipTab=button('',tipText),quizTab=button('',quizText),profileTab=button('','↗',profilesText);profileTab.title=profilesText;tabs.append(tipTab,quizTab,profileTab);
+  const content=make('div','debugbot-content');panel.append(heading,tabs,content);
   document.body.append(shell,dock,bubble,panel);
   const media=matchMedia('(prefers-reduced-motion: reduce)');
   const key='efem360.debugbot.mode';
   let mode='active';try{const m=localStorage.getItem(key);if(['active','paused','minimized'].includes(m))mode=m}catch{}
-  let timer=0,bubbleTimer=0,sequenceTimer=0,raf=0,posIndex=0,tipIndex=0,quizIndex=0,phase=0,open=false,tab='tip',blocked=false,preloaded=false;
+  let timer=0,bubbleTimer=0,sequenceTimer=0,raf=0,posIndex=0,tipIndex=0,quizIndex=0,profileIndex=0,phase=0,open=false,tab='tip',blocked=false,preloaded=false,hovered=false,lastTravelFrom=null,goalIndex=0;
   function save(){try{localStorage.setItem(key,mode)}catch{}}
   function clear(){clearTimeout(timer);clearTimeout(bubbleTimer);clearTimeout(sequenceTimer);timer=0;bubbleTimer=0;sequenceTimer=0;bubble.hidden=true}
   function pose(p){shell.dataset.pose=p;panel.dataset.pose=p}
@@ -38,51 +38,135 @@
     let i=0;const step=()=>{if(!open||blocked||document.hidden)return;pose(poses[i++]);if(i<poses.length)sequenceTimer=setTimeout(step,720)};step();
   }
   function anyBlocked(){const consent=document.querySelector('#analytics-consent');return (consent&&!consent.hidden)||!!document.querySelector('.language-switch[open],.country-switch[open]')}
-  function rectSafe(rect){
-    if(rect.left<4||rect.right>innerWidth-4||rect.top<4||rect.bottom>innerHeight-4)return false;
-    for(const e of document.querySelectorAll('a[href],button,summary,input,select,textarea,[tabindex="0"]')){
-      if(shell.contains(e)||panel.contains(e)||dock===e||e.hidden||!e.getClientRects().length)continue;
+  function blockers(avoidText=true){
+    const selectors=avoidText?'a[href],button,summary,input,select,textarea,[tabindex="0"],header,h1,h2,h3,p,li,dt,dd':'a[href],button,summary,input,select,textarea,[tabindex="0"],header';
+    const out=[];
+    for(const e of document.querySelectorAll(selectors)){
+      if(shell.contains(e)||panel.contains(e)||dock===e||bubble===e||e.hidden||!e.getClientRects().length)continue;const closed=e.closest('details:not([open])');if(closed&&!e.closest('summary'))continue;if(getComputedStyle(e).visibility!=='visible')continue;
       const r=e.getBoundingClientRect();
-      if(r.width&&r.height&&r.top<innerHeight&&r.bottom>0&&r.left<innerWidth&&r.right>0&&r.left-5<rect.right&&r.right+5>rect.left&&r.top-5<rect.bottom&&r.bottom+5>rect.top)return false;
+      if(r.width&&r.height&&r.top<innerHeight&&r.bottom>0&&r.left<innerWidth&&r.right>0)out.push(r);
     }
+    return out;
+  }
+  function within(rect){return rect.left>=4&&rect.right<=innerWidth-4&&rect.top>=4&&rect.bottom<=innerHeight-4}
+  function rectSafe(rect,obstacles=blockers()){
+    return within(rect)&&!obstacles.some(r=>r.left-4<rect.right&&r.right+4>rect.left&&r.top-4<rect.bottom&&r.bottom+4>rect.top);
+  }
+  const box=(x,y,size)=>({left:x,top:y,right:x+size,bottom:y+size});
+  function pathSafe(x0,y0,x1,y1,size,obstacles){
+    const steps=Math.max(2,Math.ceil(Math.hypot(x1-x0,y1-y0)/28));
+    for(let i=1;i<=steps;i++){const f=i/steps;if(!rectSafe(box(x0+(x1-x0)*f,y0+(y1-y0)*f,size),obstacles))return false}
     return true;
+  }
+  function freeze(){
+    if(shell.hidden)return;
+    const r=shell.getBoundingClientRect();shell.classList.add('no-travel');shell.style.transform='translate3d('+r.left+'px,'+r.top+'px,0)';
   }
   function choosePosition(moving=false){
     const minimized=mode==='minimized';
-    const size=minimized?46:parseFloat(getComputedStyle(shell).getPropertyValue('--bot-size'))||72;
-    const wrap=document.querySelector('.hero.wrap')||document.querySelector('main .wrap')||document.querySelector('.wrap');
-    const wr=wrap?.getBoundingClientRect();
-    const rightRail=wr?innerWidth-wr.right:0;
-    const leftRail=wr?wr.left:0;
-    const side=rightRail>=size+19?'right':leftRail>=size+19?'left':'dock';
-    const maxY=Math.max(88,innerHeight-size-24);
-    const yList=[Math.round(innerHeight*.30),Math.round(innerHeight*.58),Math.round(innerHeight*.73),Math.round(innerHeight*.43)].map(y=>Math.max(88,Math.min(maxY,y)));
+    const size=minimized?42:parseFloat(getComputedStyle(shell).getPropertyValue('--bot-size'))||82;
+    const maxX=innerWidth-size-8,maxY=innerHeight-size-8;
+    const headerBottom=document.querySelector('header')?.getBoundingClientRect().bottom||0;const minY=Math.min(Math.max(8,Math.ceil(headerBottom)+6),Math.max(8,maxY));
     const candidates=[];
-    if(side!=='dock'&&innerHeight>360){
-      const x=side==='right'?innerWidth-size-9:9;
-      for(let i=0;i<yList.length;i++)candidates.push({x,y:yList[(moving?posIndex+i:i)%yList.length],rail:true});
+    const add=(x,y)=>{x=Math.round(Math.max(8,Math.min(maxX,x)));y=Math.round(Math.max(minY,Math.min(maxY,y)));if(!candidates.some(p=>p.x===x&&p.y===y))candidates.push({x,y})};
+    // Alternate perimeter and central empty regions, including real gaps between visible sections.
+    const xy=[[maxX,innerHeight*.28],[maxX,innerHeight*.55],[maxX,maxY],[innerWidth*.72,maxY],[innerWidth*.48,maxY],[innerWidth*.22,maxY],[8,maxY],[8,innerHeight*.6],[8,innerHeight*.33],[8,minY],[innerWidth*.23,minY],[innerWidth*.48,minY],[innerWidth*.72,minY],[maxX,minY],[innerWidth*.62,innerHeight*.48],[innerWidth*.35,innerHeight*.38],[innerWidth*.48,innerHeight*.7]];
+    xy.forEach(([x,y])=>add(x,y));
+    for(const section of document.querySelectorAll('main>section')){
+      const r=section.getBoundingClientRect();
+      if(r.top>minY&&r.top<innerHeight){add(r.left,r.top-size-6);add(r.right-size,r.top-size-6)}
+      if(r.bottom>minY&&r.bottom<innerHeight){add(r.left,r.bottom+6);add(r.right-size,r.bottom+6)}
     }
-    for(const y of [innerHeight-size-14,innerHeight-size-82,innerHeight-size-150,Math.max(84,innerHeight-size-218)]){
-      for(const x of [innerWidth-size-10,10])candidates.push({x,y,rail:false});
+    const obstacles=blockers(!minimized);
+    const current=shell.getBoundingClientRect();
+    const visible=!shell.hidden&&within(current);
+    let chosen=null,travel=false;
+    if(moving&&visible&&!minimized){
+      const reachable=[];
+      for(let i=0;i<candidates.length;i++){
+        const p=candidates[(posIndex+i)%candidates.length],dx=Math.abs(p.x-current.left),dy=Math.abs(p.y-current.top),distance=Math.hypot(dx,dy);
+        if(distance<60||!rectSafe(box(p.x,p.y,size),obstacles)||!pathSafe(current.left,current.top,p.x,p.y,size,obstacles))continue;
+        const reversal=lastTravelFrom&&Math.hypot(p.x-lastTravelFrom.x,p.y-lastTravelFrom.y)<80;
+        const score=(dx>80?420:0)+(dy>80?100:0)+Math.min(distance,600)-(reversal?700:0)-i;
+        reachable.push({p,score,i});
+      }
+      reachable.sort((a,b)=>b.score-a.score);
+      if(reachable.length){
+        // Traverse actual reachable waypoints rather than repeatedly selecting a single rail.
+        const goals=[[innerWidth*.48,minY],[8,minY],[8,maxY],[innerWidth*.48,maxY],[maxX,maxY],[maxX,minY],[innerWidth*.62,innerHeight*.48],[innerWidth*.35,innerHeight*.38]];
+        let best=null;
+        for(let n=0;n<goals.length;n++){
+          const [gx,gy]=goals[goalIndex%goals.length],distance=Math.hypot(current.left-gx,current.top-gy);
+          const sorted=[...reachable].sort((a,b)=>Math.hypot(a.p.x-gx,a.p.y-gy)-Math.hypot(b.p.x-gx,b.p.y-gy));
+          const d=Math.hypot(sorted[0].p.x-gx,sorted[0].p.y-gy);
+          if(d+35<distance){best=sorted[0];if(d<95)goalIndex=(goalIndex+1)%goals.length;break}
+          goalIndex=(goalIndex+1)%goals.length;
+        }
+        best=best||reachable[0];chosen=best.p;travel=true;lastTravelFrom={x:current.left,y:current.top};posIndex=(posIndex+best.i+1)%candidates.length
+      }
+      if(!chosen&&rectSafe(box(current.left,current.top,size),obstacles))chosen={x:current.left,y:current.top};
     }
-    const safe=candidates.find(p=>rectSafe({left:p.x,top:p.y,right:p.x+size,bottom:p.y+size}));
-    if(!safe){shell.hidden=true;dock.hidden=true;return null}
+    if(!chosen){
+      if(visible&&!moving&&rectSafe(box(current.left,current.top,size),obstacles))chosen={x:current.left,y:current.top};
+      else chosen=candidates.find(p=>rectSafe(box(p.x,p.y,size),obstacles));
+    }
+    if(!chosen){shell.hidden=true;dock.hidden=true;return null}
     const target=minimized?dock:shell;
-    const prev=shell.dataset.rail==='true';
-    if(!moving||!safe.rail||!prev||media.matches||mode!=='active')shell.classList.add('no-travel');else shell.classList.remove('no-travel');
-    shell.dataset.rail=String(safe.rail);
-    target.style.transform='translate3d('+safe.x+'px,'+safe.y+'px,0)';
+    if(!travel||media.matches||mode!=='active')shell.classList.add('no-travel');else shell.classList.remove('no-travel');
+    shell.dataset.rail=String(chosen.x<=12||chosen.x>=maxX-4);
+    target.style.transform='translate3d('+chosen.x+'px,'+chosen.y+'px,0)';
     shell.hidden=minimized;dock.hidden=!minimized;
-    return safe;
+    return {...chosen,travel,direction:chosen.x>=current.left?'walk-right':'walk-left'};
+  }
+  function placeSpeech(el,interactive=false){
+    if(shell.hidden)return false;
+    let r=shell.getBoundingClientRect();
+    const b=el.getBoundingClientRect(),gap=11;
+    const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
+    const textObstacles=blockers(true),controlObstacles=interactive?blockers(false):textObstacles;
+    const possible=(r)=>{
+      const yy=clamp(r.top+(r.height-b.height)/2,6,innerHeight-b.height-6);
+      const xx=clamp(r.left+(r.width-b.width)/2,6,innerWidth-b.width-6);
+      const list=[{x:r.left-b.width-gap,y:yy,side:'left'},{x:r.right+gap,y:yy,side:'right'},{x:xx,y:r.top-b.height-gap,side:'above'},{x:xx,y:r.bottom+gap,side:'below'}];
+      // A balloon may be vertically offset while its tail still points at the character.
+      for(const y of [clamp(r.top-12,6,innerHeight-b.height-6),clamp(r.bottom-b.height+12,6,innerHeight-b.height-6)]){
+        list.push({x:r.left-b.width-gap,y,side:'left'},{x:r.right+gap,y,side:'right'});
+      }
+      return list.filter(p=>within({left:p.x,top:p.y,right:p.x+b.width,bottom:p.y+b.height}));
+    };
+    const fits=(p,obstacles)=>rectSafe({left:p.x,top:p.y,right:p.x+b.width,bottom:p.y+b.height},obstacles);
+    let p=possible(r).find(p=>fits(p,textObstacles));
+    if(!p&&interactive){
+      // User-opened dialogue stays adjacent. If it grows around a real control, move the
+      // character and balloon together to the nearest safe pair, not across click targets.
+      const size=r.width,robotObstacles=blockers(true),maxX=innerWidth-size-8,maxY=innerHeight-size-8;
+      const minY=Math.min(Math.max(8,Math.ceil(document.querySelector('header')?.getBoundingClientRect().bottom||0)+6),Math.max(8,maxY));
+      const points=[];
+      for(const x of [r.left,8,maxX,innerWidth*.2,innerWidth*.48,innerWidth*.72])for(const y of [r.top,minY,innerHeight*.3,innerHeight*.48,innerHeight*.64,maxY]){
+        const xx=Math.round(clamp(x,8,maxX)),yy=Math.round(clamp(y,minY,maxY));points.push({x:xx,y:yy,d:Math.hypot(xx-r.left,yy-r.top)});
+      }
+      points.sort((a,b)=>a.d-b.d);
+      // Prefer unobstructed text AND controls; only relax the text constraint when
+      // the available viewport has no empty adjacent space. Never relax controls.
+      for(const avoid of [textObstacles,controlObstacles]){
+        if(p)break;
+        for(const point of points){
+          if(!rectSafe(box(point.x,point.y,size),robotObstacles))continue;
+          const nextRect={left:point.x,top:point.y,right:point.x+size,bottom:point.y+size,width:size,height:size};
+          const next=possible(nextRect).find(q=>fits(q,avoid));
+          if(next){shell.classList.add('no-travel');shell.style.transform='translate3d('+point.x+'px,'+point.y+'px,0)';r=nextRect;p=next;break}
+        }
+      }
+    }
+    if(!p){el.hidden=true;return false}
+    el.hidden=false;el.style.left=p.x+'px';el.style.top=p.y+'px';el.dataset.side=p.side;
+    el.style.setProperty('--pointer-y',clamp(r.top+r.height/2-p.y-5,8,b.height-18)+'px');
+    el.style.setProperty('--pointer-x',clamp(r.left+r.width/2-p.x-5,8,b.width-18)+'px');return true;
   }
   function showBubble(text){
     if(open||blocked||mode!=='active'||media.matches||document.hidden||shell.hidden)return;
     bubble.textContent=text;bubble.hidden=false;
-    const r=shell.getBoundingClientRect(),b=bubble.getBoundingClientRect();
-    const x=Math.max(5,Math.min(innerWidth-b.width-5,r.right-b.width));
-    const y=r.top-b.height-8;
-    if(!rectSafe({left:x,top:y,right:x+b.width,bottom:y+b.height})){bubble.hidden=true;return}
-    bubble.style.left=x+'px';bubble.style.top=y+'px';
+    if(!placeSpeech(bubble))return;
     clearTimeout(bubbleTimer);bubbleTimer=setTimeout(()=>{bubble.hidden=true},2800);
   }
   const tips=[{text:tipHello,code:'console.log("Hello world!");'},{text:tipSmall,code:'console.assert(2 + 3 === 5);'},{text:tipNames,code:'const totalPrice = 10 + 5;'}];
@@ -96,31 +180,31 @@
     content.replaceChildren();
     for(const [name,b] of [['tip',tipTab],['quiz',quizTab],['profiles',profileTab]])b.setAttribute('aria-pressed',String(name===tab));
     if(tab==='tip'){
-      content.append(make('h3',undefined,tipText),make('p',undefined,tips[tipIndex].text),make('code',undefined,tips[tipIndex].code));
+      content.append(make('p',undefined,tips[tipIndex].text),make('code',undefined,tips[tipIndex].code));
       const n=button('debugbot-next',nextText);n.addEventListener('click',()=>{tipIndex=(tipIndex+1)%tips.length;poseSequence(['read','think']);render();content.querySelector('button')?.focus()});content.append(n);
     }else if(tab==='quiz'){
-      const q=quizzes[quizIndex];const qHeading=make('h3',undefined,quizText+' · ');const count=make('bdi',undefined,(quizIndex+1)+' / '+quizzes.length);count.dir='ltr';qHeading.append(count);content.append(qHeading,make('p',undefined,prompt),make('code',undefined,q.code));
+      const q=quizzes[quizIndex];content.append(make('p',undefined,prompt),make('code',undefined,q.code));
       const opts=make('div','debugbot-options'),feedback=make('div','debugbot-feedback');feedback.setAttribute('role','status');
-      q.answers.forEach((a,i)=>{const b=button('',a);b.setAttribute('aria-pressed','false');b.addEventListener('click',()=>{for(const a of opts.children)a.setAttribute('aria-pressed','false');b.setAttribute('aria-pressed','true');const correct=i===q.correct;feedback.className='debugbot-feedback '+(correct?'correct':'wrong');const explanation=make(quizIndex<2?'bdi':'span',undefined,q.explanation);if(quizIndex<2)explanation.dir='ltr';feedback.replaceChildren(document.createTextNode((correct?rightText:wrongText)+' '),explanation);poseSequence(correct?['celebrate','jump','thumbs-up']:['surprised','tablet-think'])});opts.append(b)});
+      q.answers.forEach((a,i)=>{const b=button('',a);b.setAttribute('aria-pressed','false');b.addEventListener('click',()=>{for(const a of opts.children)a.setAttribute('aria-pressed','false');b.setAttribute('aria-pressed','true');const correct=i===q.correct;feedback.className='debugbot-feedback '+(correct?'correct':'wrong');const explanation=make(quizIndex<2?'bdi':'span',undefined,q.explanation);if(quizIndex<2)explanation.dir='ltr';feedback.replaceChildren(document.createTextNode((correct?rightText:wrongText)+' '),explanation);placeSpeech(panel,true);poseSequence(correct?['celebrate','jump','thumbs-up']:['surprised','tablet-think'])});opts.append(b)});
       const n=button('debugbot-next',nextText);n.addEventListener('click',()=>{quizIndex=(quizIndex+1)%quizzes.length;poseSequence(['question','tablet-think']);render();content.querySelector('button')?.focus()});content.append(opts,feedback,n);
     }else{
-      content.append(make('h3',undefined,profilesText),make('p',undefined,discoverText));
+      content.append(make('p',undefined,discoverText));
+      const profiles=[['GitHub','https://github.com/efem360'],['Google Developer','https://g.dev/efem360'],['Greasy Fork','https://greasyfork.org/tr/users/929592-efem360']];
+      const [name,href]=profiles[profileIndex];
       const list=make('div','debugbot-links');
-      // Exact verified public destinations already linked in the portfolio.
-      for(const [name,href] of [['GitHub','https://github.com/efem360'],['Google Developer','https://g.dev/efem360'],['Greasy Fork','https://greasyfork.org/tr/users/929592-efem360']]){
-        const a=make('a',undefined,name+' ↗');a.href=href;a.target='_blank';a.rel='noopener noreferrer';a.addEventListener('click',event=>event.stopPropagation());list.append(a)
-      }content.append(list);
+      const a=make('a',undefined,name+' ↗');a.href=href;a.target='_blank';a.rel='noopener noreferrer';a.addEventListener('click',event=>event.stopPropagation());
+      const n=button('debugbot-next',nextText);n.addEventListener('click',()=>{profileIndex=(profileIndex+1)%profiles.length;poseSequence(['phone','show-phone']);render();content.querySelector('button')?.focus()});list.append(a,n);content.append(list);
     }
-    pause.textContent=mode==='paused'?resumeText:pauseText;
+    pause.textContent=mode==='paused'?'▶':'Ⅱ';pause.setAttribute('aria-label',mode==='paused'?resumeText:pauseText);pause.title=mode==='paused'?resumeText:pauseText;
     pause.setAttribute('aria-pressed',String(mode==='paused'));
-    pause.disabled=media.matches;
+    pause.disabled=media.matches;if(open){panel.hidden=false;placeSpeech(panel,true)}
   }
   function schedule(delay=2600){
     clearTimeout(timer);timer=0;
-    if(!open&&!blocked&&!document.hidden&&mode==='active'&&!media.matches)timer=setTimeout(tick,delay);
+    if(!open&&!blocked&&!document.hidden&&!hovered&&mode==='active'&&!media.matches)timer=setTimeout(tick,delay);
   }
   function tick(){
-    if(open||blocked||document.hidden||mode!=='active'||media.matches){clear();return}
+    if(open||blocked||document.hidden||hovered||mode!=='active'||media.matches){clear();return}
     const routines=[
       {move:true},{pose:'inspect',text:tipSmall},{pose:'typing',text:tipHello},
       {pose:'repair',text:tipSmall},{move:true},{pose:'tablet',text:tipNames},
@@ -129,7 +213,7 @@
       {pose:'wave',text:tipHello},{pose:'rest',text:tipSmall},{pose:'think',text:tipNames}];
     const step=routines[phase++%routines.length];
     if(step.move){
-      bubble.hidden=true;posIndex++;const p=choosePosition(true);pose(p?.rail?(posIndex%2?'walk-right':'walk-left'):'tablet');
+      bubble.hidden=true;const p=choosePosition(true);pose(p?.travel?p.direction:'tablet');
       schedule(2600);
     }else{
       pose(step.pose);showBubble(step.text);schedule(3300);
@@ -143,15 +227,15 @@
     if(blocked)return;
     if(mode==='minimized'){mode='active';save();choosePosition(false)}
     if(open){closePanel();return}
-    clear();open=true;panel.hidden=false;shell.hidden=true;toggle.setAttribute('aria-expanded','true');poseSequence(['wave','read']);render();close.focus();
+    freeze();clear();open=true;panel.hidden=false;toggle.setAttribute('aria-expanded','true');poseSequence(['wave','read']);render();close.focus();
   }
   function refresh(){
     blocked=!!anyBlocked();
     if(blocked||document.hidden){clear();closePanel(false);shell.hidden=true;dock.hidden=true;return}
     if(!open){preloadPoses();choosePosition(false);pose('idle');schedule()}
   }
-  function updatePlacement(){if(raf)return;raf=requestAnimationFrame(()=>{raf=0;if(!blocked&&!document.hidden&&!open){bubble.hidden=true;choosePosition(false)}})}
-  toggle.addEventListener('click',showPanel);dock.addEventListener('click',showPanel);close.addEventListener('click',()=>closePanel());
+  function updatePlacement(){if(raf)return;raf=requestAnimationFrame(()=>{raf=0;if(!blocked&&!document.hidden){if(open){if(!shell.hidden)placeSpeech(panel,true)}else{bubble.hidden=true;choosePosition(false)}}})}
+  toggle.addEventListener('pointerenter',()=>{if(open)return;hovered=true;freeze();clear()});toggle.addEventListener('pointerleave',()=>{hovered=false;schedule()});toggle.addEventListener('focus',()=>{if(open||!toggle.matches(':focus-visible'))return;hovered=true;freeze();clear()});toggle.addEventListener('blur',()=>{hovered=false;schedule()});toggle.addEventListener('click',showPanel);dock.addEventListener('click',showPanel);close.addEventListener('click',()=>closePanel());
   pause.addEventListener('click',()=>{if(media.matches)return;mode=mode==='paused'?'active':'paused';save();clear();pose('idle');render();pause.focus()});
   minimize.addEventListener('click',()=>{mode='minimized';save();clear();closePanel(false);choosePosition(false);if(!dock.hidden)dock.focus()});
   for(const [name,b] of [['tip',tipTab],['quiz',quizTab],['profiles',profileTab]])b.addEventListener('click',()=>{tab=name;poseSequence(name==='quiz'?['question','tablet-think']:name==='profiles'?['phone','whisper','show-phone']:['read','think']);render()});
