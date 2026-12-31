@@ -28,6 +28,7 @@
   const key='efem360.debugbot.mode';
   let mode='active';try{const m=localStorage.getItem(key);if(['active','paused','minimized'].includes(m))mode=m}catch{}
   let timer=0,bubbleTimer=0,sequenceTimer=0,raf=0,posIndex=0,tipIndex=0,quizIndex=0,profileIndex=0,phase=0,open=false,tab='tip',blocked=false,preloaded=false,hovered=false,lastTravelFrom=null,goalIndex=0,scrollTimer=0,catchupTimer=0,scrolling=false,lastScrollY=window.scrollY,lastKnown=null;
+  let pressState=null,holdTimer=0,suppressClick=false;
   function save(){try{localStorage.setItem(key,mode)}catch{}}
   function clear(){clearTimeout(timer);clearTimeout(bubbleTimer);clearTimeout(sequenceTimer);timer=0;bubbleTimer=0;sequenceTimer=0;bubble.hidden=true}
   function pose(p){shell.dataset.pose=p;panel.dataset.pose=p}
@@ -222,10 +223,10 @@
   }
   function schedule(delay=2600){
     clearTimeout(timer);timer=0;
-    if(!open&&!blocked&&!document.hidden&&!hovered&&!scrolling&&!shell.classList.contains('catching-up')&&mode==='active'&&!media.matches)timer=setTimeout(tick,delay);
+    if(!pressState&&!open&&!blocked&&!document.hidden&&!hovered&&!scrolling&&!shell.classList.contains('catching-up')&&mode==='active'&&!media.matches)timer=setTimeout(tick,delay);
   }
   function tick(){
-    if(open||blocked||document.hidden||hovered||scrolling||shell.classList.contains('catching-up')||mode!=='active'||media.matches){clear();return}
+    if(pressState||open||blocked||document.hidden||hovered||scrolling||shell.classList.contains('catching-up')||mode!=='active'||media.matches){clear();return}
     const routines=[
       {move:true},{pose:'inspect',text:tipSmall},{pose:'typing',text:tipHello},
       {pose:'repair',text:tipSmall},{move:true},{pose:'tablet',text:tipNames},
@@ -252,13 +253,13 @@
   }
   function refresh(){
     blocked=!!anyBlocked();
-    if(blocked||document.hidden){clear();clearTimeout(scrollTimer);clearTimeout(catchupTimer);scrolling=false;shell.classList.remove('scroll-follow','catching-up');closePanel(false);shell.hidden=true;dock.hidden=true;return}
+    if(blocked||document.hidden){finishHold(null,true);clear();clearTimeout(scrollTimer);clearTimeout(catchupTimer);scrolling=false;shell.classList.remove('scroll-follow','catching-up');closePanel(false);shell.hidden=true;dock.hidden=true;return}
     if(!open){preloadPoses();choosePosition(false);pose('idle');schedule()}
   }
-  function updatePlacement(){if(raf)return;raf=requestAnimationFrame(()=>{raf=0;if(!blocked&&!document.hidden){if(open){if(!shell.hidden)placeSpeech(panel,true)}else if(!scrolling&&!shell.classList.contains('catching-up')){bubble.hidden=true;choosePosition(false)}}})}
+  function updatePlacement(){if(raf)return;raf=requestAnimationFrame(()=>{raf=0;if(!blocked&&!document.hidden&&!pressState){if(open){if(!shell.hidden)placeSpeech(panel,true)}else if(!scrolling&&!shell.classList.contains('catching-up')){bubble.hidden=true;choosePosition(false)}}})}
   function followScroll(){
     const now=window.scrollY,delta=now-lastScrollY;lastScrollY=now;
-    if(!delta||blocked||document.hidden||open||mode!=='active'||media.matches){updatePlacement();return}
+    if(!delta||blocked||document.hidden||pressState||open||mode!=='active'||media.matches){updatePlacement();return}
     // Follow the document, not the mouse. Keep the last real X coordinate and let the
     // character enter from the scroll direction if the document carries it out of view.
     const r=shell.hidden?lastKnown:(()=>{const a=shell.getBoundingClientRect();return {x:a.left,y:a.top}})();
@@ -278,7 +279,78 @@
       if(!result?.travel){pose('idle');schedule()}
     },125);
   }
-  toggle.addEventListener('pointerenter',()=>{if(open)return;hovered=true;freeze();clear()});toggle.addEventListener('pointerleave',()=>{hovered=false;schedule()});toggle.addEventListener('focus',()=>{if(open||!toggle.matches(':focus-visible'))return;hovered=true;freeze();clear()});toggle.addEventListener('blur',()=>{hovered=false;schedule()});toggle.addEventListener('click',showPanel);dock.addEventListener('click',showPanel);close.addEventListener('click',()=>closePanel());
+  // A stationary two-second press turns into a drag; ordinary clicks and keyboard
+  // activation continue to open the conversation. Pointer capture works for mouse,
+  // pen and touch and keeps the grab offset stable rather than snapping to the cursor.
+  function placeDragged(state,x,y){
+    const r=state.node.getBoundingClientRect();
+    const px=Math.round(Math.max(4,Math.min(Math.max(4,innerWidth-r.width-4),x-state.offsetX)));
+    const py=Math.round(Math.max(4,Math.min(Math.max(4,innerHeight-r.height-4),y-state.offsetY)));
+    state.node.style.transform='translate3d('+px+'px,'+py+'px,0)';
+    lastKnown={x:px,y:py};
+  }
+  function beginHold(e,button,node){
+    if(blocked||pressState||e.isPrimary===false||e.button!==0)return;
+    suppressClick=false;
+    const r=node.getBoundingClientRect();
+    if(node===shell)freeze();
+    clear();clearTimeout(scrollTimer);clearTimeout(catchupTimer);
+    scrolling=false;shell.classList.remove('scroll-follow','catching-up');
+    shell.style.removeProperty('--catchup-duration');
+    const state={id:e.pointerId,button,node,startX:e.clientX,startY:e.clientY,
+      offsetX:e.clientX-r.left,offsetY:e.clientY-r.top,ready:false,cancelled:false};
+    pressState=state;node.classList.add('holding');
+    try{button.setPointerCapture(e.pointerId)}catch{}
+    holdTimer=setTimeout(()=>{
+      if(pressState!==state||state.cancelled||blocked||document.hidden)return;
+      state.ready=true;node.classList.remove('holding');node.classList.add('dragging');
+      if(open){open=false;panel.hidden=true;toggle.setAttribute('aria-expanded','false')}
+      pose('idle');bubble.hidden=true;
+    },2000);
+  }
+  function moveHold(e){
+    const state=pressState;if(!state||e.pointerId!==state.id)return;
+    if(!state.ready){
+      if(Math.hypot(e.clientX-state.startX,e.clientY-state.startY)>12){
+        state.cancelled=true;clearTimeout(holdTimer);state.node.classList.remove('holding');
+      }
+      return;
+    }
+    if(e.cancelable)e.preventDefault();
+    placeDragged(state,e.clientX,e.clientY);
+  }
+  function finishHold(e,cancelled=false){
+    const state=pressState;if(!state||(e&&e.pointerId!==state.id))return;
+    clearTimeout(holdTimer);holdTimer=0;pressState=null;
+    state.node.classList.remove('holding','dragging');
+    suppressClick=state.ready||state.cancelled||cancelled;
+    if(state.ready&&!cancelled&&e)placeDragged(state,e.clientX,e.clientY);
+    try{if(state.button.hasPointerCapture(state.id))state.button.releasePointerCapture(state.id)}catch{}
+    if(state.ready){
+      hovered=false;pose('idle');
+      // Leave the character where the user put it. In active mode, roaming resumes
+      // after a short rest; paused/minimized mode remains unchanged.
+      if(!blocked&&!document.hidden)schedule(5000);
+    }else if(!blocked&&!document.hidden)schedule();
+  }
+  function handleRobotClick(e){
+    // The synthetic pointer click after a hold must never open or close the panel.
+    // Keyboard-generated clicks (detail 0, no pointer type) remain accessible.
+    if(suppressClick&&(e.detail!==0||e.pointerType)){suppressClick=false;e.preventDefault();e.stopPropagation();return}
+    suppressClick=false;showPanel();
+  }
+  for(const [button,node] of [[toggle,shell],[dock,dock]]){
+    button.addEventListener('pointerdown',e=>beginHold(e,button,node));
+    button.addEventListener('lostpointercapture',e=>finishHold(e,true));
+    button.addEventListener('contextmenu',e=>{if(pressState||suppressClick||e.pointerType==='touch')e.preventDefault()});
+    button.addEventListener('dragstart',e=>e.preventDefault());
+    button.addEventListener('click',handleRobotClick);
+  }
+  window.addEventListener('pointermove',moveHold,{passive:false});
+  window.addEventListener('pointerup',e=>finishHold(e));
+  window.addEventListener('pointercancel',e=>finishHold(e,true));
+  window.addEventListener('blur',()=>finishHold(null,true));
+  toggle.addEventListener('pointerenter',()=>{if(open||pressState)return;hovered=true;freeze();clear()});toggle.addEventListener('pointerleave',()=>{hovered=false;schedule()});toggle.addEventListener('focus',()=>{if(open||pressState||!toggle.matches(':focus-visible'))return;hovered=true;freeze();clear()});toggle.addEventListener('blur',()=>{hovered=false;schedule()});close.addEventListener('click',()=>closePanel());
   pause.addEventListener('click',()=>{if(media.matches)return;mode=mode==='paused'?'active':'paused';save();clear();pose('idle');render();pause.focus()});
   minimize.addEventListener('click',()=>{mode='minimized';save();clear();closePanel(false);choosePosition(false);if(!dock.hidden)dock.focus()});
   for(const [name,b] of [['tip',tipTab],['quiz',quizTab],['profiles',profileTab]])b.addEventListener('click',()=>{tab=name;poseSequence(name==='quiz'?['question','tablet-think']:name==='profiles'?['phone','whisper','show-phone']:['read','think']);render()});
@@ -290,4 +362,5 @@
   media.addEventListener('change',()=>{clear();if(open)render();else refresh()});
   refresh();
 })();
+
 

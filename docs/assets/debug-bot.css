@@ -133,3 +133,10 @@
 .debugbot-shell.catching-up:is([data-pose="walk-left"],[data-pose="walk-right"]) .debugbot-sprite{animation:debugbot-run .19s ease-in-out infinite alternate}
 @keyframes debugbot-run{from{transform:translateY(0) rotate(-2deg)}to{transform:translateY(-4px) rotate(2deg)}}
 @media(prefers-reduced-motion:reduce){.debugbot-shell.catching-up .debugbot-sprite{animation:none}}
+
+
+/* Long-press grab works on both pointer and touch devices; scroll elsewhere is unaffected. */
+.debugbot-toggle,.debugbot-dock{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;cursor:grab}
+.debugbot-shell.holding,.debugbot-shell.dragging,.debugbot-dock.holding,.debugbot-dock.dragging{transition:none!important}
+.debugbot-shell.dragging .debugbot-toggle,.debugbot-dock.dragging{cursor:grabbing}
+.debugbot-shell.dragging .debugbot-sprite,.debugbot-dock.dragging .debugbot-sprite{filter:drop-shadow(0 3px 6px #62e7d7bb)}
