@@ -1,0 +1,1 @@
+Flag artwork is reproduced unchanged from [flag-icons](https://github.com/lipis/flag-icons/tree/800b69b1fdc022f14592d15ee4335d1db3b0f723), 4:3 set, under the MIT license reproduced in LICENSE.txt. Flags represent the language/locale selection only; they do not identify the developer’s nationality or imply linguistic proficiency. All images are served locally.
