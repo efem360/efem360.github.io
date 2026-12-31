@@ -263,3 +263,55 @@ html[dir="rtl"] .country-status,html[dir="rtl"] .language-status{text-align:righ
 @media(max-width:355px){.ig-scope{grid-template-columns:1fr}}
 .ig-scope{margin:14px 0 0;flex:1;grid-auto-rows:minmax(62px,1fr)}
 @media(max-width:760px){.ig-scope{grid-auto-rows:minmax(54px,auto);flex:0;margin-top:8px}}
+
+/* Compact, consistent project row. The period remains accessible without a date banner. */
+.project-card.maps,.project-card.instagram{gap:6px;padding:14px}
+.project-card.maps .project-content,.project-card.instagram .project-content{padding:10px 4px 1px}
+.project-card.maps .project-content h3,.project-card.instagram .project-content h3{margin:4px 0 6px;font-size:21px;line-height:1.25}
+.project-card.maps .project-content>p:not(.tag),.project-card.instagram .project-content>p:not(.tag){font-size:13px;line-height:1.55;margin:0 0 7px}
+.project-card.maps .project-content .tag,.project-card.instagram .project-content .tag{font-size:10px;line-height:1.2;margin:0}
+.project-card.maps .card-links{margin:0;gap:5px;font-size:12px}
+.project-card.maps .maps-metrics{margin:0 4px 2px;gap:5px}
+.project-card.maps .maps-performance{padding:7px 8px;margin:0;background:linear-gradient(150deg,#173d3555,#102b2f44);border-color:#49725f;border-radius:9px}
+.maps-period-note{font-size:11px;line-height:1.3;color:#b9d8cb;margin:0 0 5px}
+.maps-period-note summary{cursor:pointer;font-weight:700;display:list-item;color:#bde9d3;padding:0 2px}
+.maps-period-note summary:focus-visible{outline:2px solid #8bf1bf;outline-offset:2px;border-radius:3px}
+.maps-period-note p{font-size:10px;line-height:1.4;margin:5px 0 1px;color:#a9bacf;overflow-wrap:anywhere}
+.project-card.maps .maps-performance .maps-proof,.project-card.maps .maps-metrics>.maps-proof{gap:6px!important}
+.project-card.maps .maps-performance .maps-proof>div{padding:5px 8px;gap:3px;border-radius:6px}
+.project-card.maps .maps-metrics .maps-proof>div{gap:3px}
+.project-card.maps .maps-metrics .maps-proof strong{font-size:21px;line-height:1.15}
+.project-card.maps .maps-metrics .maps-proof small{font-size:10.5px;line-height:1.25}
+.project-card.maps .maps-metrics>.maps-proof{padding:6px 8px;gap:4px!important;border-radius:8px}
+.project-card.maps .maps-metrics>.maps-proof>div{padding-inline:5px;gap:2px}
+.project-card.maps .maps-metrics>.maps-proof strong{font-size:17px;line-height:1.15}
+.project-card.maps .maps-metrics>.maps-proof time{font-size:9px;line-height:1.1}
+.project-card.instagram .project-art{cursor:pointer}
+.project-card.instagram #instagram-panel{scroll-margin-top:100px}
+.project-card.instagram #instagram-panel:focus-visible{outline:2px solid #e6a9db;outline-offset:4px}
+.project-card.instagram .ig-scope{margin:auto 0 0;flex:0;gap:6px;grid-auto-rows:auto}
+.project-card.instagram .ig-scope li{padding:8px 9px;font-size:12px;line-height:1.3;gap:7px;border-radius:8px}
+.project-card.instagram .ig-scope svg{width:19px;height:19px;flex:0 0 19px}
+@media(max-width:760px){.project-card.maps,.project-card.instagram{padding:12px;gap:5px}.project-card.instagram .ig-scope{margin-top:7px}.project-card.maps .maps-metrics .maps-proof strong{font-size:20px}}
+
+/* Tight, readable analytics cards with the approved width and accent system. */
+.stats-header{margin-block:0 13px}
+.stats-grid{gap:9px;padding:9px}
+.store-stat{padding:10px 11px;gap:8px;border-radius:10px}
+.store-stat h3{font-size:12.5px;line-height:1.3;padding-bottom:6px}
+.store-stat dl{gap:7px 9px}
+.stat-metric{gap:4px}
+.stat-metric dd{font-size:clamp(20px,2vw,27px);line-height:1.05;letter-spacing:-.025em}
+.stat-metric dt{font-size:10.5px;line-height:1.28}
+.store-stat .stat-unavailable{font-size:11px;min-height:26px}
+@media(max-width:760px){.stats-grid{gap:7px;padding:7px}.store-stat{padding:9px;gap:7px}.stat-metric dd{font-size:23px}.store-stat dl{gap:7px 6px}}
+/* Align case-study tiles without redundant inner shells. */
+.project-card.maps .maps-metrics{gap:5px;margin-top:0}
+.project-card.maps .maps-performance{padding:0;border:0;background:none}
+.project-card.maps .maps-performance .maps-proof>div{padding:5px 8px;min-height:0;border-radius:7px}
+.maps-period-note{margin:0 0 4px}
+.project-card.maps .maps-metrics>.maps-proof{border:0;padding:0;background:none;gap:5px!important}
+.project-card.maps .maps-metrics>.maps-proof>div{padding:5px 8px;border:1px solid #3a5165!important;border-radius:7px;background:#142438}
+.project-card.maps .maps-metrics>.maps-proof time{line-height:1}
+.project-card.instagram .ig-scope{margin-top:15px;margin-bottom:auto}
+@media(max-width:760px){.project-card.instagram .ig-scope{margin-top:7px;margin-bottom:0}}
