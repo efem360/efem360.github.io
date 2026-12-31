@@ -92,34 +92,45 @@
     if(origin)lastKnown={x:origin.x,y:origin.y};
     let chosen=null,travel=false;
     if(moving&&visible&&!minimized){
+      // Visit alternating interior regions. Empty perimeter lanes are not the
+      // primary route: a short pass in front of content is allowed, while
+      // stopping points are selected to avoid interactive controls.
       const controls=blockers(false);
-      const findReachable=(avoid,allowExit=false)=>{
-        const found=[];
-        for(let i=0;i<candidates.length;i++){
-          const p=candidates[i],dx=Math.abs(p.x-current.left),dy=Math.abs(p.y-current.top),distance=Math.hypot(dx,dy);
-          if(distance<28||!rectSafe(box(p.x,p.y,size),avoid)||!pathSafe(current.left,current.top,p.x,p.y,size,avoid,allowExit))continue;
-          const reversal=lastTravelFrom&&Math.hypot(p.x-lastTravelFrom.x,p.y-lastTravelFrom.y)<42;
-          const empty=rectSafe(box(p.x,p.y,size),obstacles);
-          const score=Math.min(distance,360)+(empty?90:0)-(reversal?220:0)+Math.random()*200;
-          found.push({p,score});
-        }
-        return found.sort((a,b)=>b.score-a.score);
-      };
-      // Prefer the empty areas; if the page is dense, walk over non-interactive
-      // content instead of staying on a single rail. Controls remain protected.
-      const best=findReachable(obstacles)[0]||findReachable(controls,true)[0];
+      const zones=[[.22,.30],[.76,.69],[.45,.20],[.80,.40],[.26,.73],[.56,.52]];
+      const span=Math.max(0,maxX-8),vertical=Math.max(0,maxY-minY);
+      const minDx=Math.min(span*.26,Math.max(34,span*.18));
+      let gx,gy;
+      for(let attempts=0;attempts<zones.length;attempts++){
+        const [zx,zy]=zones[goalIndex++%zones.length];
+        gx=8+span*zx;gy=minY+vertical*zy;
+        if(Math.abs(gx-current.left)>=minDx)break;
+      }
+      add(gx,gy);
+      const candidatesByScore=candidates.filter(p=>Math.abs(p.x-current.left)>=minDx&&Math.hypot(p.x-current.left,p.y-current.top)>=28).map(p=>{
+        const r=box(p.x,p.y,size);
+        const safe=rectSafe(r,controls);
+        const empty=rectSafe(r,obstacles);
+        const distance=Math.hypot((p.x-gx)*1.8,p.y-gy);
+        const score=distance+(empty?0:Math.min(36,span*.05));
+        return {p,safe,score};
+      }).sort((a,b)=>a.score-b.score);
+      // Prefer a safe spot in the chosen region. A dense group of links must
+      // not trap the robot on the edges: it can pass briefly in front of content.
+      const near=candidatesByScore.filter(o=>Math.abs(o.p.x-gx)<=Math.max(32,span*.16));
+      const best=near.find(o=>o.safe)||near[0]||candidatesByScore.find(o=>o.safe)||candidatesByScore[0];
       if(best){chosen=best.p;travel=true;lastTravelFrom={x:current.left,y:current.top}}
-      else chosen={x:current.left,y:current.top}; // never snap when a route is blocked
+      else chosen={x:current.left,y:current.top};
 
     }
     if(!chosen){
-      if(visible&&!moving&&rectSafe(box(current.left,current.top,size),obstacles))chosen={x:current.left,y:current.top};
+      if(visible&&!moving&&(!catchup||rectSafe(box(current.left,current.top,size),blockers(false))))chosen={x:current.left,y:current.top};
       else {
-        const safe=candidates.filter(p=>rectSafe(box(p.x,p.y,size),obstacles));
+        const settleObstacles=catchup&&!minimized?blockers(false):obstacles;
+        const safe=candidates.filter(p=>rectSafe(box(p.x,p.y,size),settleObstacles));
         if(origin) safe.sort((a,b)=>Math.hypot(a.x-origin.x,a.y-origin.y)-Math.hypot(b.x-origin.x,b.y-origin.y));
         chosen=origin?safe[0]:safe[Math.floor(Math.random()*safe.length)];
         if(catchup&&chosen&&origin&&!minimized&&!media.matches&&mode==='active'){
-          const reachable=safe.filter(p=>pathSafe(origin.x,origin.y,p.x,p.y,size,blockers(false)));
+          const reachable=safe.filter(p=>pathSafe(origin.x,origin.y,p.x,p.y,size,settleObstacles));
           chosen=reachable[0]||chosen;
           travel=Math.hypot(chosen.x-origin.x,chosen.y-origin.y)>3;
         }
