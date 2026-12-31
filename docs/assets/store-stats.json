@@ -1,5 +1,5 @@
 {
-  "checked_at": "2026-12-31T20:40:49Z",
+  "checked_at": "2026-12-31T22:51:36Z",
   "metrics": {
     "greasy": {
       "scripts": 50,
@@ -21,11 +21,11 @@
       "release_asset_downloads": 25
     },
     "ytmh": {
-      "stars": 1,
+      "stars": 2,
       "forks": 0
     },
     "userscripts": {
-      "stars": 2,
+      "stars": 3,
       "forks": 0
     },
     "analytics": {
@@ -37,14 +37,14 @@
     "opera": null
   },
   "source_checked_at": {
-    "greasy": "2026-12-31T20:40:49Z",
-    "firefox": "2026-12-31T20:40:49Z",
-    "edge": "2026-12-31T20:40:49Z",
-    "chrome": "2026-12-31T20:40:49Z",
-    "ytmh": "2026-12-31T20:40:49Z",
-    "userscripts": "2026-12-31T20:40:49Z",
-    "analytics": "2026-12-31T20:40:49Z",
-    "bio": "2026-12-31T20:40:49Z"
+    "greasy": "2026-12-31T22:51:36Z",
+    "firefox": "2026-12-31T22:51:36Z",
+    "edge": "2026-12-31T22:51:36Z",
+    "chrome": "2026-12-31T22:51:36Z",
+    "ytmh": "2026-12-31T22:51:36Z",
+    "userscripts": "2026-12-31T22:51:36Z",
+    "analytics": "2026-12-31T22:51:36Z",
+    "bio": "2026-12-31T22:51:36Z"
   },
   "stale_sources": [],
   "successful_sources": [
