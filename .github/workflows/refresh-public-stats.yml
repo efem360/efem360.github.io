@@ -25,11 +25,12 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
           GA4_PROPERTY_ID: ${{ vars.GA4_PROPERTY_ID }}
+          GA4_BIO_PROPERTY_ID: ${{ vars.GA4_BIO_PROPERTY_ID }}
           GA4_SERVICE_ACCOUNT_JSON: ${{ secrets.GA4_SERVICE_ACCOUNT_JSON }}
         shell: bash
         run: |
           set -euo pipefail
-          if [[ -n "${GA4_PROPERTY_ID:-}" && -n "${GA4_SERVICE_ACCOUNT_JSON:-}" ]]; then
+          if [[ ( -n "${GA4_PROPERTY_ID:-}" || -n "${GA4_BIO_PROPERTY_ID:-}" ) && -n "${GA4_SERVICE_ACCOUNT_JSON:-}" ]]; then
             if ! python3 -m pip install --quiet 'google-auth[requests]>=2.35,<3'; then
               echo "GA4 client installation failed; continuing with other sources"
             fi
