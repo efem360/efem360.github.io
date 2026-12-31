@@ -1,85 +1,9 @@
 # Kemal Kalender (efem360)
 
-Public developer portfolio (60 language versions):
-- English: https://efem360.github.io/
-- Türkçe: https://efem360.github.io/tr/
-- العربية: https://efem360.github.io/ar/
-- Español: https://efem360.github.io/es/
-- 简体中文: https://efem360.github.io/zh/
-- Deutsch: https://efem360.github.io/de/
-- Français: https://efem360.github.io/fr/
-- 日本語: https://efem360.github.io/ja/
-- 한국어: https://efem360.github.io/ko/
-- Русский: https://efem360.github.io/ru/
-- Português (Brasil): https://efem360.github.io/pt-br/
-- हिन्दी: https://efem360.github.io/hi/
-- বাংলা: https://efem360.github.io/bn/
-- Bahasa Indonesia: https://efem360.github.io/id/
-- اردو: https://efem360.github.io/ur/
-- فارسی: https://efem360.github.io/fa/
-- Tiếng Việt: https://efem360.github.io/vi/
-- ไทย: https://efem360.github.io/th/
-- Italiano: https://efem360.github.io/it/
-- Polski: https://efem360.github.io/pl/
-- ខ្មែរ: https://efem360.github.io/km/
-- Nederlands: https://efem360.github.io/nl/
-- Svenska: https://efem360.github.io/sv/
-- Norsk bokmål: https://efem360.github.io/nb/
-- Dansk: https://efem360.github.io/da/
-- Suomi: https://efem360.github.io/fi/
-- Čeština: https://efem360.github.io/cs/
-- Slovenčina: https://efem360.github.io/sk/
-- Magyar: https://efem360.github.io/hu/
-- Română: https://efem360.github.io/ro/
-- Български: https://efem360.github.io/bg/
-- Ελληνικά: https://efem360.github.io/el/
-- Українська: https://efem360.github.io/uk/
-- עברית: https://efem360.github.io/he/
-- Bahasa Melayu: https://efem360.github.io/ms/
-- Filipino: https://efem360.github.io/fil/
-- Kiswahili: https://efem360.github.io/sw/
-- Azərbaycanca: https://efem360.github.io/az/
-- Oʻzbekcha: https://efem360.github.io/uz/
-- Srpski (latinica): https://efem360.github.io/sr/
-- தமிழ்: https://efem360.github.io/ta/
-- తెలుగు: https://efem360.github.io/te/
-- मराठी: https://efem360.github.io/mr/
-- ગુજરાતી: https://efem360.github.io/gu/
-- ਪੰਜਾਬੀ: https://efem360.github.io/pa/
-- नेपाली: https://efem360.github.io/ne/
-- မြန်မာ: https://efem360.github.io/my/
-- සිංහල: https://efem360.github.io/si/
-- Қазақша: https://efem360.github.io/kk/
-- አማርኛ: https://efem360.github.io/am/
-- ქართული: https://efem360.github.io/ka/
-- Հայերեն: https://efem360.github.io/hy/
-- ລາວ: https://efem360.github.io/lo/
-- Eesti: https://efem360.github.io/et/
-- Latviešu: https://efem360.github.io/lv/
-- Lietuvių: https://efem360.github.io/lt/
-- Slovenščina: https://efem360.github.io/sl/
-- Hrvatski: https://efem360.github.io/hr/
-- Shqip: https://efem360.github.io/sq/
-- Монгол: https://efem360.github.io/mn/
+> Public developer portfolio (60 language versions). Kemal Kalender describes his work as senior software development with over 13 years of software development experience. His areas include browser extensions, independent userscripts, web applications, automation and Turkish text-to-speech software. Public source and listing links are maintained by the project owner.
 
-Kemal Kalender describes his work as senior software development with over 13 years of software development experience. His areas include browser extensions, independent userscripts, web applications, automation and Turkish text-to-speech software. Public source and listing links are maintained by the project owner.
+**Development focus**
 
-## Public identity and projects
-- GitHub: https://github.com/efem360
-- Google Developer: https://g.dev/efem360
-- LinkedIn: https://tr.linkedin.com/in/kemalkalender
-- Bio.link: https://bio.link/kemalkalender
-- YouTube Master Hub: https://github.com/efem360/YouTube-Master-Hub
-- Mozilla developer profile: https://addons.mozilla.org/en-US/firefox/user/20400597/
-- Firefox Add-ons: https://addons.mozilla.org/addon/youtube-master-hub/
-- Microsoft Edge Add-ons: https://microsoftedge.microsoft.com/addons/detail/hbjpapdoflfmkmicdbgepaijghnkeoap
-- Tampermonkey Scripts: https://github.com/efem360/Tampermonkey-Scripts
-- Greasy Fork author collection: https://greasyfork.org/tr/users/929592-efem360
-- Turkish Speech Synthesizer: https://github.com/efem360/Turkish-Speech-Synthesizer
-
-Other YouTube Master Hub browser distribution information is maintained on the project README. Chrome developer packages are available from https://github.com/efem360/YouTube-Master-Hub/releases (not a Chrome Store listing). This optional text summarizes public sources; it does not imply search-engine indexing or verification by any platform.
-
-## Development focus
 - Frontend engineering: JavaScript / TypeScript, React Hooks & Context API, HTML / CSS, Responsive design, Web accessibility.
 - Browser extension engineering: WebExtensions / Manifest V3, Chrome · Firefox · Edge, Tampermonkey / userscripts, DOM lifecycle, Local settings & storage.
 - Backend & API integration: Node.js, Python / Flask, REST APIs, Service integration, Text-to-speech integration.
@@ -90,3 +14,82 @@ Other YouTube Master Hub browser distribution information is maintained on the p
 - AI-assisted software engineering: ChatGPT / OpenAI, Claude, Gemini, Agent & prompt workflows, AI-assisted review / testing.
 
 Rust is described as experimental tooling, not the browser runtime. AI tools are used for software development workflows, not claimed as model-training specialization. Public source, tests and release evidence are linked from the site and project documentation.
+
+Other YouTube Master Hub browser distribution information is maintained on the project README. Chrome developer packages are available from [GitHub releases](https://github.com/efem360/YouTube-Master-Hub/releases) (not a Chrome Store listing). This optional text summarizes public sources; it does not imply search-engine indexing or verification by any platform.
+
+## Public developer portfolio (60 language versions)
+
+- [English](https://efem360.github.io/)
+- [Türkçe](https://efem360.github.io/tr/)
+- [العربية](https://efem360.github.io/ar/)
+- [Español](https://efem360.github.io/es/)
+- [简体中文](https://efem360.github.io/zh/)
+- [Deutsch](https://efem360.github.io/de/)
+- [Français](https://efem360.github.io/fr/)
+- [日本語](https://efem360.github.io/ja/)
+- [한국어](https://efem360.github.io/ko/)
+- [Русский](https://efem360.github.io/ru/)
+- [Português (Brasil)](https://efem360.github.io/pt-br/)
+- [हिन्दी](https://efem360.github.io/hi/)
+- [বাংলা](https://efem360.github.io/bn/)
+- [Bahasa Indonesia](https://efem360.github.io/id/)
+- [اردو](https://efem360.github.io/ur/)
+- [فارسی](https://efem360.github.io/fa/)
+- [Tiếng Việt](https://efem360.github.io/vi/)
+- [ไทย](https://efem360.github.io/th/)
+- [Italiano](https://efem360.github.io/it/)
+- [Polski](https://efem360.github.io/pl/)
+- [ខ្មែរ](https://efem360.github.io/km/)
+- [Nederlands](https://efem360.github.io/nl/)
+- [Svenska](https://efem360.github.io/sv/)
+- [Norsk bokmål](https://efem360.github.io/nb/)
+- [Dansk](https://efem360.github.io/da/)
+- [Suomi](https://efem360.github.io/fi/)
+- [Čeština](https://efem360.github.io/cs/)
+- [Slovenčina](https://efem360.github.io/sk/)
+- [Magyar](https://efem360.github.io/hu/)
+- [Română](https://efem360.github.io/ro/)
+- [Български](https://efem360.github.io/bg/)
+- [Ελληνικά](https://efem360.github.io/el/)
+- [Українська](https://efem360.github.io/uk/)
+- [עברית](https://efem360.github.io/he/)
+- [Bahasa Melayu](https://efem360.github.io/ms/)
+- [Filipino](https://efem360.github.io/fil/)
+- [Kiswahili](https://efem360.github.io/sw/)
+- [Azərbaycanca](https://efem360.github.io/az/)
+- [Oʻzbekcha](https://efem360.github.io/uz/)
+- [Srpski (latinica)](https://efem360.github.io/sr/)
+- [தமிழ்](https://efem360.github.io/ta/)
+- [తెలుగు](https://efem360.github.io/te/)
+- [मराठी](https://efem360.github.io/mr/)
+- [ગુજરાતી](https://efem360.github.io/gu/)
+- [ਪੰਜਾਬੀ](https://efem360.github.io/pa/)
+- [नेपाली](https://efem360.github.io/ne/)
+- [မြန်မာ](https://efem360.github.io/my/)
+- [සිංහල](https://efem360.github.io/si/)
+- [Қазақша](https://efem360.github.io/kk/)
+- [አማርኛ](https://efem360.github.io/am/)
+- [ქართული](https://efem360.github.io/ka/)
+- [Հայերեն](https://efem360.github.io/hy/)
+- [ລາວ](https://efem360.github.io/lo/)
+- [Eesti](https://efem360.github.io/et/)
+- [Latviešu](https://efem360.github.io/lv/)
+- [Lietuvių](https://efem360.github.io/lt/)
+- [Slovenščina](https://efem360.github.io/sl/)
+- [Hrvatski](https://efem360.github.io/hr/)
+- [Shqip](https://efem360.github.io/sq/)
+- [Монгол](https://efem360.github.io/mn/)
+
+## Public identity and projects
+
+- [GitHub](https://github.com/efem360)
+- [Google Developer](https://g.dev/efem360)
+- [LinkedIn](https://tr.linkedin.com/in/kemalkalender)
+- [Bio.link](https://bio.link/kemalkalender)
+- [YouTube Master Hub](https://github.com/efem360/YouTube-Master-Hub)
+- [Mozilla developer profile](https://addons.mozilla.org/en-US/firefox/user/20400597/)
+- [Firefox Add-ons](https://addons.mozilla.org/addon/youtube-master-hub/)
+- [Microsoft Edge Add-ons](https://microsoftedge.microsoft.com/addons/detail/hbjpapdoflfmkmicdbgepaijghnkeoap)
+- [Tampermonkey Scripts](https://github.com/efem360/Tampermonkey-Scripts)
+- [Greasy Fork author collection](https://greasyfork.org/tr/users/929592-efem360)
+- [Turkish Speech Synthesizer](https://github.com/efem360/Turkish-Speech-Synthesizer)
