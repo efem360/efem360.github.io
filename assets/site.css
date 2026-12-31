@@ -19,3 +19,17 @@ html[dir="rtl"] .expertise-card>p{line-height:1.9}
 @media(max-width:940px){.expertise-card{padding:22px}}
 @media(max-width:720px){.expertise-section{padding-bottom:33px}.head-inner nav{flex-wrap:wrap;gap:17px}.expertise-grid{grid-template-columns:1fr}.expertise-card{padding:21px 19px}.expertise-card:nth-child(odd){border-inline-end:0}.expertise-card:nth-last-child(2){border-block-end:1px solid #30435c}.expertise-card h3{font-size:18px}.skill-list{column-gap:16px;row-gap:7px}}
 @media(max-width:520px){.head-inner nav{gap:13px}}
+
+/* Compact native language menu, aligned with the existing profile navigation. */
+.language-switch{display:block;position:relative;flex:none;z-index:5;font-size:13px;direction:ltr}
+.language-switch summary{display:flex;align-items:center;gap:9px;justify-content:space-between;list-style:none;cursor:pointer;border:1px solid #42677a;background:#102437;padding:9px 12px;border-radius:11px;color:#ecf8ff;font-weight:700;min-height:42px;min-width:126px}
+.language-switch summary::-webkit-details-marker{display:none}.language-switch summary::marker{content:""}
+.language-switch summary:focus-visible{outline:3px solid #f4ce78;outline-offset:3px}.language-switch summary:hover,.language-switch[open] summary{border-color:var(--accent)}
+.language-globe,.language-chevron{color:var(--accent);font-size:18px;line-height:1}
+.language-menu{position:absolute;inset-inline-end:0;top:calc(100% + 8px);width:214px;padding:6px;display:grid;gap:3px;border:1px solid #45617b;border-radius:13px;background:#142438;box-shadow:0 12px 35px #060b14d6}
+.language-menu a{display:flex;gap:10px;align-items:center;padding:8px 10px;border:1px solid transparent;min-height:38px;line-height:1.5;color:var(--text);font-size:13px;font-weight:600}
+.language-menu a:hover{background:#20384b}.language-menu a[aria-current=page]{border-color:#70f1de;background:#0d2c35}
+.language-code{font-size:10px;color:var(--accent);font-weight:800;width:29px;text-align:center;letter-spacing:.03em}
+html[dir="rtl"] .language-menu{inset-inline-start:0;inset-inline-end:auto}
+@media(max-width:720px){.language-switch summary{min-width:111px;padding:7px 10px;min-height:39px}.language-menu{width:209px}}
+@media(max-width:350px){.language-switch summary{min-width:95px;gap:5px;padding:6px 8px}}

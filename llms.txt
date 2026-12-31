@@ -1,6 +1,16 @@
 # Kemal Kalender (efem360)
 
-Public developer portfolio: https://efem360.github.io/. Turkish: https://efem360.github.io/tr/. Arabic: https://efem360.github.io/ar/.
+Public developer portfolio (ten language versions):
+- English: https://efem360.github.io/
+- Türkçe: https://efem360.github.io/tr/
+- العربية: https://efem360.github.io/ar/
+- Español: https://efem360.github.io/es/
+- 简体中文: https://efem360.github.io/zh/
+- Deutsch: https://efem360.github.io/de/
+- Français: https://efem360.github.io/fr/
+- 日本語: https://efem360.github.io/ja/
+- 한국어: https://efem360.github.io/ko/
+- Русский: https://efem360.github.io/ru/
 
 Kemal Kalender describes his work as senior software development with over 13 years of software development experience. His areas include browser extensions, independent userscripts, web applications, automation and Turkish text-to-speech software. Public source and listing links are maintained by the project owner.
 
