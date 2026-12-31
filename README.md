@@ -1,6 +1,12 @@
 # efem360 — developer portfolio
 
-Public static developer portfolio: [https://efem360.github.io/](https://efem360.github.io/). The site is available in 60 language versions, with a keyboard-operable locale selector and locally served flag artwork. The languages indicate content localization, not language proficiency or nationality.
+Public static developer portfolio: [https://efem360.github.io/](https://efem360.github.io/). The site is available in 60 language versions, with separate keyboard-searchable language and country selectors and locally served flag artwork. The languages indicate content localization, not language proficiency or nationality.
+
+## Country and language navigation
+
+The country menu includes the 193 [United Nations Member States](https://www.un.org/about-us/member-states) and two [non-member observer States](https://www.un.org/en/about-us/non-member-states), represented by 195 locally hosted flag images. It routes only to the existing 60 canonical language pages; country choices are not additional SEO pages and do not imply the visitor's identity or the developer's nationality. Countries lacking an exact supported localization display an explicit fallback-language label. The mapping uses supported official or common languages and refers to [Unicode CLDR territory language data](https://www.unicode.org/cldr/charts/50/supplemental/territory_language_information.html).
+
+Both selectors support keyboard search by native and English names, language aliases, result counts and normal link navigation. Country names are localized using the browser's built-in Internationalization API. No geolocation, automatic redirection, country preference storage or new tracking event is used. The unlocalized homepage remains English.
 
 ## Source layout
 
@@ -9,6 +15,7 @@ All GitHub Pages publishing files are in `docs/`. The published URLs remain unch
 - `docs/index.html` — English homepage.
 - `docs/{tr,ar,es,zh,de,fr,ja,ko,ru,pt-br,hi,bn,id,ur,fa,vi,th,it,pl,km,nl,sv,nb,da,fi,cs,sk,hu,ro,bg,el,uk,he,ms,fil,sw,az,uz,sr,ta,te,mr,gu,pa,ne,my,si,kk,am,ka,hy,lo,et,lv,lt,sl,hr,sq,mn}/index.html` — localized pages; Arabic, Urdu, Persian and Hebrew use RTL.
 - `docs/assets/site.css` — shared responsive design.
+- `docs/assets/countries.js` — local country route mapping and keyboard-searchable language/country chooser.
 - `docs/assets/project-*.svg` — original public profile artwork reused from the owner's [profile repository](https://github.com/efem360/efem360).
 - `docs/assets/flags/` — local locale flag artwork; source attribution and MIT license included in that folder.
 - `docs/robots.txt`, `docs/sitemap.xml`, and `docs/llms.txt` — public discovery files.
@@ -22,7 +29,7 @@ Deploy through Settings → Pages → Deploy from a branch, `main`, `/docs`. The
 python3 -m http.server 8080 --directory docs
 ```
 
-Open `http://127.0.0.1:8080/` and use the language selector. Verify all 60 pages, the correct selected locale flags, RTL layouts, desktop/mobile sizing, project/store links, canonical and reciprocal hreflang links before publishing changes.
+Open `http://127.0.0.1:8080/` and use the language selector. Verify all 60 pages, all 195 country routes and flags, the correct selected locale flags, RTL layouts, desktop/mobile sizing, project/store links, canonical and reciprocal hreflang links before publishing changes.
 
 ## Optional visitor analytics
 

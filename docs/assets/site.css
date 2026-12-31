@@ -85,3 +85,44 @@ html[lang="hy"] body{font-family:"Noto Sans Armenian",system-ui,sans-serif}
 html[lang="lo"] body{font-family:"Noto Sans Lao",system-ui,sans-serif}
 html[lang="ka"] h1,html[lang="hy"] h1,html[lang="lo"] h1{line-height:1.2}
 html[lang="lo"] h2,html[lang="lo"] h3{line-height:1.45}
+
+/* Country routing is a separate, explicitly opened, keyboard-accessible chooser. */
+.header-selectors{display:flex;align-items:center;gap:8px;flex:none;min-width:0}
+.country-switch{position:relative;flex:none;z-index:5;font-size:13px}
+.country-switch[hidden]{display:none}
+.country-switch[open]{z-index:61}
+.country-switch summary{display:flex;align-items:center;justify-content:center;gap:8px;list-style:none;cursor:pointer;border:1px solid #42677a;background:#102437;color:#ecf8ff;padding:9px 12px;border-radius:11px;min-height:42px;font-weight:700}
+.country-switch summary::-webkit-details-marker{display:none}.country-switch summary::marker{content:""}
+.country-switch summary:hover,.country-switch[open] summary{border-color:var(--accent)}
+.country-switch summary:focus-visible,.country-menu input:focus-visible,.country-choice:focus-visible{outline:3px solid #f4ce78;outline-offset:3px}
+.country-globe{width:19px;height:19px;flex:0 0 19px;color:var(--accent)}
+.country-count{font-size:10px;color:var(--accent);font-weight:750}
+.country-menu{position:absolute;inset-inline-end:0;top:calc(100% + 8px);width:min(368px,calc(100vw - 32px));border:1px solid #45617b;background:#142438;border-radius:14px;padding:11px;box-shadow:0 12px 35px #060b14d6;max-height:min(76vh,510px);display:flex;flex-direction:column}
+.country-menu label{color:#dce8f6;font-weight:700;font-size:13px;margin:1px 0 5px}
+.country-menu input{width:100%;border:1px solid #45617b;border-radius:9px;background:#0d1c2b;color:var(--text);font:inherit;padding:10px 12px;min-height:42px}
+.country-menu input::placeholder{color:#a9bacf}
+.country-status{font-size:12px;color:var(--muted);padding:7px 3px 4px}
+.country-results{overflow-y:auto;overscroll-behavior:contain;scrollbar-color:#45617b #142438;display:grid;gap:3px;min-height:0}
+.country-choice{display:flex;align-items:center;gap:10px;padding:8px 9px;border-radius:9px;border:1px solid transparent;min-height:48px;color:var(--text)}
+.country-choice:hover{background:#20384b;border-color:#45617b;color:var(--text)}
+.country-flag{display:block;flex:0 0 28px;width:28px;height:21px;object-fit:contain;border-radius:3px;border:1px solid #ffffff32;background:#142438}
+.country-name{display:grid;min-width:0;gap:1px;line-height:1.4;font-size:13px;font-weight:650;overflow-wrap:anywhere}
+.country-name small{color:var(--muted);font-size:11px;font-weight:500}
+.footer nav{max-width:650px;gap:8px 14px}
+@media(max-width:940px){.country-switch summary{padding:8px 10px;gap:5px}}
+@media(max-width:720px){.header-selectors{gap:5px}.country-switch summary{min-height:39px;padding:7px 9px}.country-label{display:none}.country-menu{max-height:min(70vh,470px)}.footer nav{max-width:none}}
+@media(max-width:365px){.country-switch summary{padding:6px 7px}.country-count{font-size:9px}.country-globe{width:17px;height:17px;flex-basis:17px}}
+/* Language search remains progressive enhancement: native links stay available if JavaScript is off. */
+.language-menu.searchable{display:flex;flex-direction:column;overflow:hidden;padding:8px}
+.language-search-controls{display:grid;gap:5px;padding:2px 3px 5px}
+.language-search-controls[hidden]{display:none}
+.language-search-controls label{font-weight:700;font-size:13px;color:#dce8f6}
+.language-search-controls input{width:100%;border:1px solid #45617b;border-radius:9px;background:#0d1c2b;color:var(--text);font:inherit;padding:9px 11px;min-height:40px}
+.language-search-controls input::placeholder{color:#a9bacf}
+.language-search-controls input:focus-visible{outline:3px solid #f4ce78;outline-offset:3px}
+.language-status{font-size:12px;color:var(--muted);min-height:18px}
+.language-results{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:3px;overflow-y:auto;overscroll-behavior:contain;scrollbar-color:#45617b #142438;min-height:0}
+.language-results a[hidden]{display:none}
+@media(max-width:365px){.language-results{grid-template-columns:1fr}}
+
+html[dir="rtl"] .country-status,html[dir="rtl"] .language-status{text-align:right}
