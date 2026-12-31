@@ -22,6 +22,8 @@ jobs:
         with:
           ref: main
       - name: Fetch and validate public metrics
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
         shell: bash
         run: |
           set -euo pipefail
@@ -31,7 +33,7 @@ jobs:
           with open(sys.argv[1], encoding="utf-8") as f:
               snapshot = json.load(f)
           metrics = snapshot["metrics"]
-          if not any(isinstance(v, dict) for v in metrics.values()):
+          if not snapshot.get('successful_sources'):
               raise SystemExit("No public source responded; preserving last published snapshot")
           PY
           mv "$RUNNER_TEMP/store-stats.json" docs/assets/store-stats.json

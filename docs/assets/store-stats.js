@@ -13,6 +13,21 @@
     const time=document.querySelector('#store-stats-time');
     if(time){time.dateTime=stamp.toISOString();time.textContent=stamp.toISOString().slice(0,16).replace('T',' ')}
     const formatter=new Intl.NumberFormat(document.documentElement.lang||'en');
+    const stale=new Set(Array.isArray(snapshot.stale_sources)?snapshot.stale_sources:[]);
+    for(const article of panel.querySelectorAll('.store-stat')){
+      const field=article.querySelector('[data-stat]');
+      const source=field?.dataset.stat.split('.')[0];
+      let note=article.querySelector('.stat-source-stale');
+      if(source&&stale.has(source)){
+        const date=new Date(snapshot.source_checked_at?.[source]);
+        if(Number.isFinite(date.getTime())){
+          if(!note){note=document.createElement('small');note.className='stat-source-stale';note.dir='ltr';article.append(note)}
+          note.textContent='◷ '+date.toISOString().slice(0,16).replace('T',' ')+' UTC';
+          note.title=panel.dataset.unavailable;
+          note.setAttribute('aria-label',panel.dataset.unavailable+' · '+note.textContent);
+        }
+      }else if(note)note.remove();
+    }
     for(const el of panel.querySelectorAll('[data-stat]')){
       const full=el.dataset.stat;
       if(!Object.hasOwn(keys,full))continue;

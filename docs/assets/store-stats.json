@@ -14,10 +14,44 @@
       "active_installs": 0,
       "ratings": 0
     },
-    "chrome": null,
-    "ytmh": null,
-    "userscripts": null,
-    "speech": null,
+    "chrome": {
+      "downloads": 12,
+      "assets": 3,
+      "releases": 3,
+      "release_asset_downloads": 25
+    },
+    "ytmh": {
+      "stars": 1,
+      "forks": 0
+    },
+    "userscripts": {
+      "stars": 2,
+      "forks": 0
+    },
+    "speech": {
+      "stars": 1,
+      "forks": 0
+    },
     "opera": null
-  }
+  },
+  "source_checked_at": {
+    "greasy": "2026-12-31T05:09:19Z",
+    "firefox": "2026-12-31T05:09:19Z",
+    "edge": "2026-12-31T05:09:19Z",
+    "chrome": "2026-12-31T05:05:47Z",
+    "ytmh": "2026-12-31T05:05:47Z",
+    "userscripts": "2026-12-31T05:05:47Z",
+    "speech": "2026-12-31T05:05:47Z"
+  },
+  "stale_sources": [
+    "chrome",
+    "ytmh",
+    "userscripts",
+    "speech"
+  ],
+  "successful_sources": [
+    "greasy",
+    "firefox",
+    "edge"
+  ]
 }

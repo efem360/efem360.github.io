@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Read public first-party store metrics; no secrets, credentials or writes to stores."""
-import concurrent.futures, datetime, json, urllib.request, re, sys
+import concurrent.futures, datetime, json, urllib.request, urllib.error, re, sys, os
 from pathlib import Path
 SOURCES = {
   "greasy": "https://api.greasyfork.org/en/users/929592.json",
@@ -15,7 +15,14 @@ def integer(value):
     if type(value) is not int or value < 0: raise ValueError("Invalid count")
     return value
 def read(key):
-    req = urllib.request.Request(SOURCES[key],headers={"User-Agent":"efem360-public-portfolio-stats/1.0","Accept":"application/json"})
+    headers={"User-Agent":"efem360-public-portfolio-stats/1.0","Accept":"application/json"}
+    # The ephemeral Actions token is sent only to the fixed GitHub API endpoints.
+    if SOURCES[key].startswith("https://api.github.com/repos/efem360/") and os.environ.get("GITHUB_TOKEN"):
+        headers["Accept"]="application/vnd.github+json"
+        headers["X-GitHub-Api-Version"]="2022-11-28"
+    req = urllib.request.Request(SOURCES[key],headers=headers)
+    if SOURCES[key].startswith("https://api.github.com/repos/efem360/") and os.environ.get("GITHUB_TOKEN"):
+        req.add_unredirected_header("Authorization","Bearer "+os.environ["GITHUB_TOKEN"])
     with urllib.request.urlopen(req,timeout=20) as r:
         if r.status != 200 or r.geturl().split('/')[2] != SOURCES[key].split('/')[2]: raise ValueError("Unexpected response")
         if key == "chrome" and 'rel="next"' in r.headers.get("Link",""): raise ValueError("More release pages than bounded collector supports")
@@ -39,12 +46,26 @@ def read(key):
         if not assets or len({a["id"] for a in assets}) != len(assets): raise ValueError("Invalid release assets")
         return {"downloads":sum(integer(a["download_count"]) for a in assets), "assets":len(assets), "releases":len([r for r in body if not r["draft"]]), "release_asset_downloads":sum(integer(a["download_count"]) for r in body if not r["draft"] for a in r["assets"])}
 def main():
-    out={"checked_at":datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds").replace("+00:00","Z"),"metrics":{}}
+    now=datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds").replace("+00:00","Z")
+    out={"checked_at":now,"metrics":{},"source_checked_at":{},"stale_sources":[],"successful_sources":[]}
+    try:
+        previous=json.loads(Path("docs/assets/store-stats.json").read_text(encoding="utf-8"))
+    except (OSError,ValueError):
+        previous={}
     with concurrent.futures.ThreadPoolExecutor(max_workers=3) as executor:
         futures={k:executor.submit(read,k) for k in SOURCES}
         for key,future in futures.items():
-            try: out["metrics"][key]=future.result()
-            except Exception: out["metrics"][key]=None; print(f"{key}: unavailable (request or schema validation failed)",file=sys.stderr)
+            try:
+                out["metrics"][key]=future.result()
+                out["source_checked_at"][key]=now
+                out["successful_sources"].append(key)
+            except Exception as exc:
+                old=previous.get("metrics",{}).get(key)
+                out["metrics"][key]=old if isinstance(old,dict) else None
+                if isinstance(old,dict):
+                    out["source_checked_at"][key]=previous.get("source_checked_at",{}).get(key,previous.get("checked_at"))
+                    out["stale_sources"].append(key)
+                print(f"{key}: unavailable ({type(exc).__name__}, HTTP {getattr(exc,'code','n/a')}); retained last verified value if available",file=sys.stderr)
     out["metrics"]["opera"]=None
     print(json.dumps(out,ensure_ascii=False,indent=2))
 if __name__ == "__main__": main()
