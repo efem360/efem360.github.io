@@ -62,7 +62,7 @@
 .debugbot-heading .debugbot-panel-avatar{display:block;width:56px;height:56px;flex:0 0 56px;border-radius:13px;background-color:#1a3548;border:1px solid #4a7c89;box-shadow:0 0 14px #8bf5e117}.debugbot-heading h2{flex:1}@media(max-width:760px){.debugbot-heading .debugbot-panel-avatar{width:43px;height:43px;flex-basis:43px}}
 
 /* Freestanding character: no capsule, button frame, backdrop or duplicate avatar. */
-.debugbot-shell{--bot-size:82px;z-index:39;isolation:auto;contain:layout style;transition:transform 2.5s cubic-bezier(.37,0,.4,1)}
+.debugbot-shell{--bot-size:82px;z-index:39;isolation:auto;contain:layout style;transition:transform 3.35s cubic-bezier(.37,0,.4,1)}
 .debugbot-toggle,.debugbot-dock{background:none!important;border:0!important;border-radius:0!important;box-shadow:none!important;padding:0;outline:0;overflow:visible}
 .debugbot-toggle:hover,.debugbot-toggle:focus-visible,.debugbot-dock:focus-visible{background:none!important;border:0!important;box-shadow:none!important}
 .debugbot-toggle:focus-visible,.debugbot-dock:focus-visible{outline:2px dashed #8bf5e1;outline-offset:3px;border-radius:12px!important}

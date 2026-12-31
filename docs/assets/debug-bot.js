@@ -28,9 +28,9 @@
   const key='efem360.debugbot.mode';
   let mode='active';try{const m=localStorage.getItem(key);if(['active','paused','minimized'].includes(m))mode=m}catch{}
   let timer=0,bubbleTimer=0,sequenceTimer=0,raf=0,posIndex=0,tipIndex=0,quizIndex=0,profileIndex=0,phase=0,open=false,tab='tip',blocked=false,preloaded=false,hovered=false,lastTravelFrom=null,goalIndex=0,scrollTimer=0,catchupTimer=0,scrolling=false,lastScrollY=window.scrollY,lastKnown=null;
-  let pressState=null,holdTimer=0,suppressClick=false;
+  let pressState=null,holdTimer=0,suppressClick=false,speechUntil=0;
   function save(){try{localStorage.setItem(key,mode)}catch{}}
-  function clear(){clearTimeout(timer);clearTimeout(bubbleTimer);clearTimeout(sequenceTimer);timer=0;bubbleTimer=0;sequenceTimer=0;bubble.hidden=true}
+  function clear(){clearTimeout(timer);clearTimeout(bubbleTimer);clearTimeout(sequenceTimer);timer=0;bubbleTimer=0;sequenceTimer=0;speechUntil=0;bubble.hidden=true}
   function pose(p){shell.dataset.pose=p;panel.dataset.pose=p}
   function preloadPoses(){if(preloaded)return;preloaded=true;for(const path of ['/assets/debug-bot-extra.webp','/assets/debug-bot-devices.webp']){const img=new Image();img.src=path}}
   function poseSequence(poses){
@@ -172,6 +172,7 @@
     };
     const fits=(p,obstacles)=>rectSafe({left:p.x,top:p.y,right:p.x+b.width,bottom:p.y+b.height},obstacles);
     let p=possible(r).find(p=>fits(p,textObstacles));
+    if(!p&&!interactive)p=possible(r).find(p=>fits(p,blockers(false)));
     if(!p&&interactive){
       // User-opened dialogue stays adjacent. If it grows around a real control, move the
       // character and balloon together to the nearest safe pair, not across click targets.
@@ -199,11 +200,21 @@
     el.style.setProperty('--pointer-y',clamp(r.top+r.height/2-p.y-5,8,b.height-18)+'px');
     el.style.setProperty('--pointer-x',clamp(r.left+r.width/2-p.x-5,8,b.width-18)+'px');return true;
   }
+  function readingDuration(text){
+    const chars=Array.from(text.trim()).length;
+    const words=text.trim().split(/\s+/u).filter(Boolean).length;
+    return Math.max(6500,Math.min(18000,1900+Math.max(chars*75,words*350)));
+  }
   function showBubble(text){
-    if(open||blocked||mode!=='active'||media.matches||document.hidden||shell.hidden)return;
+    if(open||blocked||mode!=='active'||media.matches||document.hidden||shell.hidden)return 0;
+    freeze();
     bubble.textContent=text;bubble.hidden=false;
-    if(!placeSpeech(bubble))return;
-    clearTimeout(bubbleTimer);bubbleTimer=setTimeout(()=>{bubble.hidden=true},2800);
+    if(!placeSpeech(bubble))return 0;
+    const duration=readingDuration(text);
+    speechUntil=Date.now()+duration;
+    clearTimeout(bubbleTimer);
+    bubbleTimer=setTimeout(()=>{bubble.hidden=true;speechUntil=0;bubbleTimer=0},duration);
+    return duration;
   }
   const tips=[{text:tipHello,code:'console.log("Hello world!");'},{text:tipSmall,code:'console.assert(2 + 3 === 5);'},{text:tipNames,code:'const totalPrice = 10 + 5;'}];
   const quizzes=[
@@ -237,10 +248,14 @@
   }
   function schedule(delay=750){
     clearTimeout(timer);timer=0;
-    if(!pressState&&!open&&!blocked&&!document.hidden&&!hovered&&!scrolling&&!shell.classList.contains('catching-up')&&mode==='active'&&!media.matches)timer=setTimeout(tick,delay);
+    if(!pressState&&!open&&!blocked&&!document.hidden&&!hovered&&!scrolling&&!shell.classList.contains('catching-up')&&mode==='active'&&!media.matches){
+      const remaining=bubble.hidden?0:Math.max(0,speechUntil-Date.now())+350;
+      timer=setTimeout(tick,Math.max(delay,remaining));
+    }
   }
   function tick(){
     if(pressState||open||blocked||document.hidden||hovered||scrolling||shell.classList.contains('catching-up')||mode!=='active'||media.matches){clear();return}
+    if(!bubble.hidden&&Date.now()<speechUntil){schedule();return}
     const routines=[
       {move:true},{pose:'inspect',text:tipSmall},{pose:'typing',text:tipHello},
       {pose:'repair',text:tipSmall},{move:true},{pose:'tablet',text:tipNames},
@@ -250,9 +265,9 @@
     const step=phase++%3===1?routines.filter(item=>!item.move)[Math.floor(Math.random()*(routines.length-3))]:{move:true};
     if(step.move){
       bubble.hidden=true;const p=choosePosition(true);pose(p?.travel?p.direction:'tablet');
-      schedule(2600);
+      schedule(3600);
     }else{
-      pose(step.pose);showBubble(step.text);schedule(950);
+      pose(step.pose);const duration=showBubble(step.text);schedule(duration?duration+350:1800);
     }
   }
   function closePanel(focus=true){
