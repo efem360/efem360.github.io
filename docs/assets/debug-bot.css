@@ -125,3 +125,11 @@
 .debugbot-shell{--bot-size:76px}.debugbot-panel .debugbot-controls button,.debugbot-panel .debugbot-close{width:24px;height:24px;min-width:24px}@media(max-width:760px){.debugbot-shell{--bot-size:59px}}
 
 .debugbot-content p{color:#3c2b1c!important}.debugbot-bubble{color:#3c2b1c}
+
+
+/* A scroll follows document coordinates; the return to a safe area is animated. */
+.debugbot-shell.scroll-follow .debugbot-toggle,.debugbot-shell.catching-up .debugbot-toggle{pointer-events:none}
+.debugbot-shell.catching-up:not(.no-travel){transition:transform var(--catchup-duration,900ms) linear}
+.debugbot-shell.catching-up:is([data-pose="walk-left"],[data-pose="walk-right"]) .debugbot-sprite{animation:debugbot-run .19s ease-in-out infinite alternate}
+@keyframes debugbot-run{from{transform:translateY(0) rotate(-2deg)}to{transform:translateY(-4px) rotate(2deg)}}
+@media(prefers-reduced-motion:reduce){.debugbot-shell.catching-up .debugbot-sprite{animation:none}}

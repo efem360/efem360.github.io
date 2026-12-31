@@ -27,7 +27,7 @@
   const media=matchMedia('(prefers-reduced-motion: reduce)');
   const key='efem360.debugbot.mode';
   let mode='active';try{const m=localStorage.getItem(key);if(['active','paused','minimized'].includes(m))mode=m}catch{}
-  let timer=0,bubbleTimer=0,sequenceTimer=0,raf=0,posIndex=0,tipIndex=0,quizIndex=0,profileIndex=0,phase=0,open=false,tab='tip',blocked=false,preloaded=false,hovered=false,lastTravelFrom=null,goalIndex=0;
+  let timer=0,bubbleTimer=0,sequenceTimer=0,raf=0,posIndex=0,tipIndex=0,quizIndex=0,profileIndex=0,phase=0,open=false,tab='tip',blocked=false,preloaded=false,hovered=false,lastTravelFrom=null,goalIndex=0,scrollTimer=0,catchupTimer=0,scrolling=false,lastScrollY=window.scrollY,lastKnown=null;
   function save(){try{localStorage.setItem(key,mode)}catch{}}
   function clear(){clearTimeout(timer);clearTimeout(bubbleTimer);clearTimeout(sequenceTimer);timer=0;bubbleTimer=0;sequenceTimer=0;bubble.hidden=true}
   function pose(p){shell.dataset.pose=p;panel.dataset.pose=p}
@@ -62,7 +62,7 @@
     if(shell.hidden)return;
     const r=shell.getBoundingClientRect();shell.classList.add('no-travel');shell.style.transform='translate3d('+r.left+'px,'+r.top+'px,0)';
   }
-  function choosePosition(moving=false){
+  function choosePosition(moving=false,catchup=false){
     const minimized=mode==='minimized';
     const size=minimized?42:parseFloat(getComputedStyle(shell).getPropertyValue('--bot-size'))||82;
     const maxX=innerWidth-size-8,maxY=innerHeight-size-8;
@@ -80,6 +80,8 @@
     const obstacles=blockers(!minimized);
     const current=shell.getBoundingClientRect();
     const visible=!shell.hidden&&within(current);
+    const origin=!shell.hidden?{x:current.left,y:current.top}:lastKnown;
+    if(origin)lastKnown={x:origin.x,y:origin.y};
     let chosen=null,travel=false;
     if(moving&&visible&&!minimized){
       const reachable=[];
@@ -108,15 +110,34 @@
     }
     if(!chosen){
       if(visible&&!moving&&rectSafe(box(current.left,current.top,size),obstacles))chosen={x:current.left,y:current.top};
-      else chosen=candidates.find(p=>rectSafe(box(p.x,p.y,size),obstacles));
+      else {
+        const safe=candidates.filter(p=>rectSafe(box(p.x,p.y,size),obstacles));
+        if(origin) safe.sort((a,b)=>Math.hypot(a.x-origin.x,a.y-origin.y)-Math.hypot(b.x-origin.x,b.y-origin.y));
+        chosen=safe[0];
+        if(catchup&&chosen&&origin&&!minimized&&!media.matches&&mode==='active'){
+          const reachable=safe.filter(p=>pathSafe(origin.x,origin.y,p.x,p.y,size,blockers(false)));
+          chosen=reachable[0]||chosen;
+          travel=Math.hypot(chosen.x-origin.x,chosen.y-origin.y)>3;
+        }
+      }
     }
     if(!chosen){shell.hidden=true;dock.hidden=true;return null}
     const target=minimized?dock:shell;
     if(!travel||media.matches||mode!=='active')shell.classList.add('no-travel');else shell.classList.remove('no-travel');
     shell.dataset.rail=String(chosen.x<=12||chosen.x>=maxX-4);
+    if(catchup&&travel&&origin){
+      shell.hidden=false;dock.hidden=true;
+      shell.classList.add('no-travel');shell.style.transform='translate3d('+origin.x+'px,'+origin.y+'px,0)';
+      shell.getBoundingClientRect(); // Commit the real starting point before beginning the run.
+      const duration=Math.max(400,Math.min(1700,Math.hypot(chosen.x-origin.x,chosen.y-origin.y)*2.1));
+      shell.classList.add('catching-up');shell.style.setProperty('--catchup-duration',duration+'ms');
+      shell.classList.remove('no-travel');pose(chosen.x>=origin.x?'walk-right':'walk-left');
+      clearTimeout(catchupTimer);
+      catchupTimer=setTimeout(()=>{shell.classList.remove('catching-up');shell.style.removeProperty('--catchup-duration');if(!open&&!scrolling){pose('idle');schedule()}},duration+60);
+    }
     target.style.transform='translate3d('+chosen.x+'px,'+chosen.y+'px,0)';
-    shell.hidden=minimized;dock.hidden=!minimized;
-    return {...chosen,travel,direction:chosen.x>=current.left?'walk-right':'walk-left'};
+    shell.hidden=minimized;dock.hidden=!minimized;lastKnown={x:chosen.x,y:chosen.y};
+    return {...chosen,travel,direction:chosen.x>=(origin?.x??current.left)?'walk-right':'walk-left'};
   }
   function placeSpeech(el,interactive=false){
     if(shell.hidden)return false;
@@ -201,10 +222,10 @@
   }
   function schedule(delay=2600){
     clearTimeout(timer);timer=0;
-    if(!open&&!blocked&&!document.hidden&&!hovered&&mode==='active'&&!media.matches)timer=setTimeout(tick,delay);
+    if(!open&&!blocked&&!document.hidden&&!hovered&&!scrolling&&!shell.classList.contains('catching-up')&&mode==='active'&&!media.matches)timer=setTimeout(tick,delay);
   }
   function tick(){
-    if(open||blocked||document.hidden||hovered||mode!=='active'||media.matches){clear();return}
+    if(open||blocked||document.hidden||hovered||scrolling||shell.classList.contains('catching-up')||mode!=='active'||media.matches){clear();return}
     const routines=[
       {move:true},{pose:'inspect',text:tipSmall},{pose:'typing',text:tipHello},
       {pose:'repair',text:tipSmall},{move:true},{pose:'tablet',text:tipNames},
@@ -231,10 +252,32 @@
   }
   function refresh(){
     blocked=!!anyBlocked();
-    if(blocked||document.hidden){clear();closePanel(false);shell.hidden=true;dock.hidden=true;return}
+    if(blocked||document.hidden){clear();clearTimeout(scrollTimer);clearTimeout(catchupTimer);scrolling=false;shell.classList.remove('scroll-follow','catching-up');closePanel(false);shell.hidden=true;dock.hidden=true;return}
     if(!open){preloadPoses();choosePosition(false);pose('idle');schedule()}
   }
-  function updatePlacement(){if(raf)return;raf=requestAnimationFrame(()=>{raf=0;if(!blocked&&!document.hidden){if(open){if(!shell.hidden)placeSpeech(panel,true)}else{bubble.hidden=true;choosePosition(false)}}})}
+  function updatePlacement(){if(raf)return;raf=requestAnimationFrame(()=>{raf=0;if(!blocked&&!document.hidden){if(open){if(!shell.hidden)placeSpeech(panel,true)}else if(!scrolling&&!shell.classList.contains('catching-up')){bubble.hidden=true;choosePosition(false)}}})}
+  function followScroll(){
+    const now=window.scrollY,delta=now-lastScrollY;lastScrollY=now;
+    if(!delta||blocked||document.hidden||open||mode!=='active'||media.matches){updatePlacement();return}
+    // Follow the document, not the mouse. Keep the last real X coordinate and let the
+    // character enter from the scroll direction if the document carries it out of view.
+    const r=shell.hidden?lastKnown:(()=>{const a=shell.getBoundingClientRect();return {x:a.left,y:a.top}})();
+    if(!r){updatePlacement();return}
+    scrolling=true;hovered=false;clear();clearTimeout(scrollTimer);clearTimeout(catchupTimer);
+    shell.classList.remove('catching-up');shell.classList.add('no-travel','scroll-follow');
+    const size=parseFloat(getComputedStyle(shell).getPropertyValue('--bot-size'))||76;
+    const x=Math.max(8,Math.min(innerWidth-size-8,r.x));
+    const y=Math.max(-size-10,Math.min(innerHeight+10,r.y-delta));
+    lastKnown={x,y};shell.style.transform='translate3d('+x+'px,'+y+'px,0)';
+    // Never restart from a viewport corner during a scroll; keep the actual last position.
+    shell.hidden=false;dock.hidden=true;
+    scrollTimer=setTimeout(()=>{
+      scrolling=false;shell.classList.remove('scroll-follow');
+      if(blocked||document.hidden||open)return;
+      const result=choosePosition(false,true);
+      if(!result?.travel){pose('idle');schedule()}
+    },125);
+  }
   toggle.addEventListener('pointerenter',()=>{if(open)return;hovered=true;freeze();clear()});toggle.addEventListener('pointerleave',()=>{hovered=false;schedule()});toggle.addEventListener('focus',()=>{if(open||!toggle.matches(':focus-visible'))return;hovered=true;freeze();clear()});toggle.addEventListener('blur',()=>{hovered=false;schedule()});toggle.addEventListener('click',showPanel);dock.addEventListener('click',showPanel);close.addEventListener('click',()=>closePanel());
   pause.addEventListener('click',()=>{if(media.matches)return;mode=mode==='paused'?'active':'paused';save();clear();pose('idle');render();pause.focus()});
   minimize.addEventListener('click',()=>{mode='minimized';save();clear();closePanel(false);choosePosition(false);if(!dock.hidden)dock.focus()});
@@ -243,7 +286,8 @@
   document.addEventListener('visibilitychange',refresh);
   document.addEventListener('toggle',e=>{if(e.target.matches?.('.language-switch,.country-switch'))refresh()},true);
   const consent=document.querySelector('#analytics-consent');if(consent)new MutationObserver(refresh).observe(consent,{attributes:true,attributeFilter:['hidden']});
-  window.addEventListener('resize',updatePlacement,{passive:true});window.addEventListener('scroll',updatePlacement,{passive:true});
+  window.addEventListener('resize',updatePlacement,{passive:true});window.addEventListener('scroll',followScroll,{passive:true});
   media.addEventListener('change',()=>{clear();if(open)render();else refresh()});
   refresh();
 })();
+
