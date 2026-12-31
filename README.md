@@ -7,7 +7,7 @@ Static bilingual portfolio intended for [GitHub Pages](https://efem360.github.io
 - `assets/project-*.svg` and `assets/lang-*.svg` — original public profile assets reused from the owner's [profile repository](https://github.com/efem360/efem360).
 - `robots.txt`, `sitemap.xml`, canonical/alternate links, and ProfilePage/Person JSON-LD — public discoverability metadata; these do not guarantee indexing.
 
-Deploy through repository Settings → Pages → Deploy from branch, `main`, `/ (root)`. HTTPS is the expected GitHub Pages address. The site has no server, credentials, paid services or tracking scripts. External links go directly to public developer profiles, the actual published Firefox/Greasy Fork pages, or project release information. Edge and Opera status are not represented as installable stores unless verified.
+Deploy through repository Settings → Pages → Deploy from branch, `main`, `/ (root)`. HTTPS is the expected GitHub Pages address. The site has no server, credentials, paid services or tracking scripts. External links go directly to public developer profiles, the actual published Firefox, Microsoft Edge, or Greasy Fork pages, or the Opera project release information. The Opera store is not represented as installable unless verified.
 
 ## Local preview
 
