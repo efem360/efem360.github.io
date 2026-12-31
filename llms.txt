@@ -1,0 +1,19 @@
+# Kemal Kalender (efem360)
+
+Public developer portfolio: https://efem360.github.io/. Turkish: https://efem360.github.io/tr/.
+
+Kemal Kalender develops software including browser extensions, independent userscripts, automation and Turkish text-to-speech applications. Public source and listing links are maintained by the project owner.
+
+## Public identity and projects
+- GitHub: https://github.com/efem360
+- Google Developer: https://g.dev/efem360
+- LinkedIn: https://tr.linkedin.com/in/kemalkalender
+- Bio.link: https://bio.link/kemalkalender
+- YouTube Master Hub: https://github.com/efem360/YouTube-Master-Hub
+- Mozilla developer profile: https://addons.mozilla.org/en-US/firefox/user/20400597/
+- Firefox Add-ons: https://addons.mozilla.org/addon/youtube-master-hub/
+- Tampermonkey Scripts: https://github.com/efem360/Tampermonkey-Scripts
+- Greasy Fork author collection: https://greasyfork.org/tr/users/929592-efem360
+- Turkish Speech Synthesizer: https://github.com/efem360/Turkish-Speech-Synthesizer
+
+Other YouTube Master Hub browser distribution information is maintained on the project README. Chrome GitHub development prerelease is not a Chrome Store listing. This optional text summarizes public sources; it does not imply search-engine indexing or verification by any platform.
