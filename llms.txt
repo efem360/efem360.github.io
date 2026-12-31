@@ -17,7 +17,7 @@ Kemal Kalender describes his work as senior software development with over 13 ye
 - Greasy Fork author collection: https://greasyfork.org/tr/users/929592-efem360
 - Turkish Speech Synthesizer: https://github.com/efem360/Turkish-Speech-Synthesizer
 
-Other YouTube Master Hub browser distribution information is maintained on the project README. Chrome GitHub development prerelease is not a Chrome Store listing. This optional text summarizes public sources; it does not imply search-engine indexing or verification by any platform.
+Other YouTube Master Hub browser distribution information is maintained on the project README. Chrome developer packages are available from https://github.com/efem360/YouTube-Master-Hub/releases (not a Chrome Store listing). This optional text summarizes public sources; it does not imply search-engine indexing or verification by any platform.
 
 ## Development focus
 - Frontend engineering: JavaScript / TypeScript, React Hooks & Context API, HTML / CSS, Responsive design, Web accessibility.
