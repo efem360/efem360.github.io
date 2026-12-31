@@ -1,33 +1,42 @@
-/* Public snapshot only; no analytics, credentials or third-party visitor requests. */
+/* Public, credential-free GitHub repository snapshot; not a Google Analytics request. */
 (() => {
-  const panel = document.querySelector('.store-statistics');
-  if (!panel) return;
-  let loading=false;
-  const refresh=async()=>{
-  if(loading||document.hidden)return;
-  loading=true;
-  try {
-    const response = await fetch('/assets/store-stats.json', {credentials:'omit', cache:'no-cache'});
-    if (!response.ok) return;
-    const snapshot = await response.json();
-    if (!snapshot || typeof snapshot.checked_at !== 'string' || !snapshot.metrics) return;
-    const stamp = new Date(snapshot.checked_at);
-    if (!Number.isFinite(stamp.getTime())) return;
-    const time = document.querySelector('#store-stats-time');
-    time.dateTime = stamp.toISOString();
-    time.textContent = stamp.toISOString().slice(0,16).replace('T',' ');
-    const formatter = new Intl.NumberFormat(document.documentElement.lang || 'en');
-    const keys = {'greasy.scripts':'scripts','greasy.installs':'installs','greasy.daily_installs':'daily_installs','firefox.daily_users':'daily_users','firefox.weekly_downloads':'weekly_downloads','edge.active_installs':'active_installs','edge.ratings':'ratings','chrome.downloads':'downloads','chrome.releases':'releases','chrome.release_asset_downloads':'release_asset_downloads','ytmh.stars':'stars','ytmh.forks':'forks','userscripts.stars':'stars','userscripts.forks':'forks','speech.stars':'stars','speech.forks':'forks'};
-    for (const el of panel.querySelectorAll('[data-stat]')) {
-      const full = el.dataset.stat;
-      if (!Object.hasOwn(keys,full)) continue;
-      const value = snapshot.metrics[full.split('.')[0]]?.[keys[full]];
-      el.textContent = Number.isSafeInteger(value) && value >= 0 ? formatter.format(value) : panel.dataset.unavailable;
+  const panel=document.querySelector('.store-statistics');
+  if(!panel)return;
+  const keys={'greasy.scripts':'scripts','greasy.installs':'installs','greasy.daily_installs':'daily_installs','firefox.daily_users':'daily_users','firefox.weekly_downloads':'weekly_downloads','edge.active_installs':'active_installs','edge.ratings':'ratings','chrome.downloads':'downloads','chrome.releases':'releases','chrome.release_asset_downloads':'release_asset_downloads','ytmh.stars':'stars','ytmh.forks':'forks','userscripts.stars':'stars','userscripts.forks':'forks','speech.stars':'stars','speech.forks':'forks'};
+  const raw='https://raw.githubusercontent.com/efem360/efem360.github.io/main/docs/assets/store-stats.json';
+  let loading=false, latest=-Infinity;
+  const render=snapshot=>{
+    if(!snapshot||typeof snapshot.checked_at!=='string'||!snapshot.metrics||typeof snapshot.metrics!=='object')return;
+    const stamp=new Date(snapshot.checked_at),ms=stamp.getTime();
+    if(!Number.isFinite(ms)||ms<latest||ms>Date.now()+300000)return;
+    latest=ms;
+    const time=document.querySelector('#store-stats-time');
+    if(time){time.dateTime=stamp.toISOString();time.textContent=stamp.toISOString().slice(0,16).replace('T',' ')}
+    const formatter=new Intl.NumberFormat(document.documentElement.lang||'en');
+    for(const el of panel.querySelectorAll('[data-stat]')){
+      const full=el.dataset.stat;
+      if(!Object.hasOwn(keys,full))continue;
+      const value=snapshot.metrics[full.split('.')[0]]?.[keys[full]];
+      el.textContent=Number.isSafeInteger(value)&&value>=0?formatter.format(value):panel.dataset.unavailable;
     }
-  } catch { /* Preserve the last successfully published snapshot and its timestamp. */ }
-  finally { loading=false; }
   };
+  async function read(url){
+    const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),8000);
+    try{
+      const response=await fetch(url,{credentials:'omit',cache:'no-cache',referrerPolicy:'no-referrer',signal:controller.signal});
+      if(response.ok)render(await response.json());
+    }catch{/* Keep the most recent verified snapshot available. */}
+    finally{clearTimeout(timer)}
+  }
+  async function refresh(){
+    if(loading||document.hidden)return;
+    loading=true;
+    try{
+      // Raw GitHub is independent of the Pages deployment cache; the local copy is fallback.
+      await Promise.all([read('/assets/store-stats.json'),read(raw)]);
+    }finally{loading=false}
+  }
   refresh();
   setInterval(refresh,300000);
-  document.addEventListener("visibilitychange",()=>{if(!document.hidden)refresh()});
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()});
 })();
