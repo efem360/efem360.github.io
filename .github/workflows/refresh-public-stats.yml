@@ -1,27 +1,58 @@
 name: Refresh public store statistics
 on:
   schedule:
+    # Primary half-hourly trigger plus off-peak recovery opportunities.
     - cron: '11,41 * * * *'
+    - cron: '26,56 * * * *'
   workflow_dispatch:
   push:
     branches: [main]
     paths:
       - '.github/workflows/refresh-public-stats.yml'
       - '.github/scripts/update-store-stats.py'
+      - 'docs/**'
+      - '!docs/assets/store-stats.json'
 permissions:
   contents: write
+  pages: write
 concurrency:
   group: public-store-stats
   cancel-in-progress: false
 jobs:
   refresh:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 8
     steps:
       - uses: actions/checkout@v4
         with:
           ref: main
+          fetch-depth: 0
+      - name: Check snapshot age
+        id: freshness
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import datetime, json, os
+          refresh = True
+          if os.environ['EVENT_NAME'] == 'schedule':
+              try:
+                  with open('docs/assets/store-stats.json', encoding='utf-8') as f:
+                      snapshot = json.load(f)
+                  checked = datetime.datetime.fromisoformat(snapshot['checked_at'].replace('Z', '+00:00'))
+                  age = (datetime.datetime.now(datetime.timezone.utc) - checked).total_seconds()
+                  # A healthy recent snapshot does not need the redundant recovery slot.
+                  refresh = not (0 <= age < 25 * 60 and snapshot.get('successful_sources') and not snapshot.get('stale_sources'))
+                  print(f'Snapshot age: {age / 60:.1f} minutes; refresh: {refresh}')
+              except (OSError, ValueError, TypeError, KeyError):
+                  pass
+          with open(os.environ['GITHUB_OUTPUT'], 'a', encoding='utf-8') as f:
+              f.write(f'refresh={str(refresh).lower()}\n')
+          PY
       - name: Fetch and validate public metrics
+        if: steps.freshness.outputs.refresh == 'true'
         env:
           GITHUB_TOKEN: ${{ github.token }}
           GA4_PROPERTY_ID: ${{ vars.GA4_PROPERTY_ID }}
@@ -46,6 +77,8 @@ jobs:
           PY
           mv "$RUNNER_TEMP/store-stats.json" docs/assets/store-stats.json
       - name: Publish only the public snapshot
+        if: steps.freshness.outputs.refresh == 'true'
+        id: publish
         shell: bash
         run: |
           set -euo pipefail
@@ -54,4 +87,23 @@ jobs:
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git add -- docs/assets/store-stats.json
           git commit -m 'Refresh public store statistics'
-          git push origin HEAD:main
+          for attempt in 1 2 3; do
+            git fetch origin main
+            git rebase origin/main
+            if git push origin HEAD:main; then
+              echo 'published=true' >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            sleep 2
+          done
+          echo 'Could not publish without overwriting a concurrent commit' >&2
+          exit 1
+      - name: Request Pages rebuild for the new snapshot
+        if: steps.publish.outputs.published == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Token-authored commits do not automatically trigger branch-source Pages builds.
+          gh api --method POST "repos/${GITHUB_REPOSITORY}/pages/builds" --jq .status
