@@ -54,10 +54,14 @@
     return within(rect)&&!obstacles.some(r=>r.left-4<rect.right&&r.right+4>rect.left&&r.top-4<rect.bottom&&r.bottom+4>rect.top);
   }
   const box=(x,y,size)=>({left:x,top:y,right:x+size,bottom:y+size});
-  function pathSafe(x0,y0,x1,y1,size,obstacles){
+  function pathSafe(x0,y0,x1,y1,size,obstacles,allowExit=false){
     const steps=Math.max(2,Math.ceil(Math.hypot(x1-x0,y1-y0)/28));
-    for(let i=1;i<=steps;i++){const f=i/steps;if(!rectSafe(box(x0+(x1-x0)*f,y0+(y1-y0)*f,size),obstacles))return false}
-    return true;
+    let clear=rectSafe(box(x0,y0,size),obstacles)||!allowExit;
+    for(let i=1;i<=steps;i++){
+      const f=i/steps,safe=rectSafe(box(x0+(x1-x0)*f,y0+(y1-y0)*f,size),obstacles);
+      if(safe)clear=true;else if(clear)return false;
+    }
+    return clear;
   }
   function freeze(){
     if(shell.hidden)return;
@@ -73,6 +77,9 @@
     // Alternate perimeter and central empty regions, including real gaps between visible sections.
     const xy=[[maxX,innerHeight*.28],[maxX,innerHeight*.55],[maxX,maxY],[innerWidth*.72,maxY],[innerWidth*.48,maxY],[innerWidth*.22,maxY],[8,maxY],[8,innerHeight*.6],[8,innerHeight*.33],[8,minY],[innerWidth*.23,minY],[innerWidth*.48,minY],[innerWidth*.72,minY],[maxX,minY],[innerWidth*.62,innerHeight*.48],[innerWidth*.35,innerHeight*.38],[innerWidth*.48,innerHeight*.7]];
     xy.forEach(([x,y])=>add(x,y));
+    // A viewport-wide lattice supplies intermediate waypoints on dense/mobile pages.
+    const stride=Math.max(44,Math.round(size*.8));
+    for(let y=minY;y<=maxY;y+=stride)for(let x=8;x<=maxX;x+=stride)add(x,y);
     for(const section of document.querySelectorAll('main>section')){
       const r=section.getBoundingClientRect();
       if(r.top>minY&&r.top<innerHeight){add(r.left,r.top-size-6);add(r.right-size,r.top-size-6)}
@@ -85,36 +92,32 @@
     if(origin)lastKnown={x:origin.x,y:origin.y};
     let chosen=null,travel=false;
     if(moving&&visible&&!minimized){
-      const reachable=[];
-      for(let i=0;i<candidates.length;i++){
-        const p=candidates[(posIndex+i)%candidates.length],dx=Math.abs(p.x-current.left),dy=Math.abs(p.y-current.top),distance=Math.hypot(dx,dy);
-        if(distance<60||!rectSafe(box(p.x,p.y,size),obstacles)||!pathSafe(current.left,current.top,p.x,p.y,size,obstacles))continue;
-        const reversal=lastTravelFrom&&Math.hypot(p.x-lastTravelFrom.x,p.y-lastTravelFrom.y)<80;
-        const score=(dx>80?420:0)+(dy>80?100:0)+Math.min(distance,600)-(reversal?700:0)-i;
-        reachable.push({p,score,i});
-      }
-      reachable.sort((a,b)=>b.score-a.score);
-      if(reachable.length){
-        // Traverse actual reachable waypoints rather than repeatedly selecting a single rail.
-        const goals=[[innerWidth*.48,minY],[8,minY],[8,maxY],[innerWidth*.48,maxY],[maxX,maxY],[maxX,minY],[innerWidth*.62,innerHeight*.48],[innerWidth*.35,innerHeight*.38]];
-        let best=null;
-        for(let n=0;n<goals.length;n++){
-          const [gx,gy]=goals[goalIndex%goals.length],distance=Math.hypot(current.left-gx,current.top-gy);
-          const sorted=[...reachable].sort((a,b)=>Math.hypot(a.p.x-gx,a.p.y-gy)-Math.hypot(b.p.x-gx,b.p.y-gy));
-          const d=Math.hypot(sorted[0].p.x-gx,sorted[0].p.y-gy);
-          if(d+35<distance){best=sorted[0];if(d<95)goalIndex=(goalIndex+1)%goals.length;break}
-          goalIndex=(goalIndex+1)%goals.length;
+      const controls=blockers(false);
+      const findReachable=(avoid,allowExit=false)=>{
+        const found=[];
+        for(let i=0;i<candidates.length;i++){
+          const p=candidates[i],dx=Math.abs(p.x-current.left),dy=Math.abs(p.y-current.top),distance=Math.hypot(dx,dy);
+          if(distance<28||!rectSafe(box(p.x,p.y,size),avoid)||!pathSafe(current.left,current.top,p.x,p.y,size,avoid,allowExit))continue;
+          const reversal=lastTravelFrom&&Math.hypot(p.x-lastTravelFrom.x,p.y-lastTravelFrom.y)<42;
+          const empty=rectSafe(box(p.x,p.y,size),obstacles);
+          const score=Math.min(distance,360)+(empty?90:0)-(reversal?220:0)+Math.random()*200;
+          found.push({p,score});
         }
-        best=best||reachable[0];chosen=best.p;travel=true;lastTravelFrom={x:current.left,y:current.top};posIndex=(posIndex+best.i+1)%candidates.length
-      }
-      if(!chosen&&rectSafe(box(current.left,current.top,size),obstacles))chosen={x:current.left,y:current.top};
+        return found.sort((a,b)=>b.score-a.score);
+      };
+      // Prefer the empty areas; if the page is dense, walk over non-interactive
+      // content instead of staying on a single rail. Controls remain protected.
+      const best=findReachable(obstacles)[0]||findReachable(controls,true)[0];
+      if(best){chosen=best.p;travel=true;lastTravelFrom={x:current.left,y:current.top}}
+      else chosen={x:current.left,y:current.top}; // never snap when a route is blocked
+
     }
     if(!chosen){
       if(visible&&!moving&&rectSafe(box(current.left,current.top,size),obstacles))chosen={x:current.left,y:current.top};
       else {
         const safe=candidates.filter(p=>rectSafe(box(p.x,p.y,size),obstacles));
         if(origin) safe.sort((a,b)=>Math.hypot(a.x-origin.x,a.y-origin.y)-Math.hypot(b.x-origin.x,b.y-origin.y));
-        chosen=safe[0];
+        chosen=origin?safe[0]:safe[Math.floor(Math.random()*safe.length)];
         if(catchup&&chosen&&origin&&!minimized&&!media.matches&&mode==='active'){
           const reachable=safe.filter(p=>pathSafe(origin.x,origin.y,p.x,p.y,size,blockers(false)));
           chosen=reachable[0]||chosen;
@@ -221,7 +224,7 @@
     pause.setAttribute('aria-pressed',String(mode==='paused'));
     pause.disabled=media.matches;if(open){panel.hidden=false;placeSpeech(panel,true)}
   }
-  function schedule(delay=2600){
+  function schedule(delay=750){
     clearTimeout(timer);timer=0;
     if(!pressState&&!open&&!blocked&&!document.hidden&&!hovered&&!scrolling&&!shell.classList.contains('catching-up')&&mode==='active'&&!media.matches)timer=setTimeout(tick,delay);
   }
@@ -233,12 +236,12 @@
       {pose:'phone',text:discoverText},{pose:'whisper',text:discoverText},
       {pose:'show-phone',text:discoverText},{move:true},{pose:'read',text:tipNames},
       {pose:'wave',text:tipHello},{pose:'rest',text:tipSmall},{pose:'think',text:tipNames}];
-    const step=routines[phase++%routines.length];
+    const step=phase++%3===1?routines.filter(item=>!item.move)[Math.floor(Math.random()*(routines.length-3))]:{move:true};
     if(step.move){
       bubble.hidden=true;const p=choosePosition(true);pose(p?.travel?p.direction:'tablet');
       schedule(2600);
     }else{
-      pose(step.pose);showBubble(step.text);schedule(3300);
+      pose(step.pose);showBubble(step.text);schedule(950);
     }
   }
   function closePanel(focus=true){
@@ -328,9 +331,8 @@
     try{if(state.button.hasPointerCapture(state.id))state.button.releasePointerCapture(state.id)}catch{}
     if(state.ready){
       hovered=false;pose('idle');
-      // Leave the character where the user put it. In active mode, roaming resumes
-      // after a short rest; paused/minimized mode remains unchanged.
-      if(!blocked&&!document.hidden)schedule(5000);
+      // Resume autonomous movement; paused/minimized mode remains unchanged.
+      phase=0;if(!blocked&&!document.hidden)schedule(650);
     }else if(!blocked&&!document.hidden)schedule();
   }
   function handleRobotClick(e){
@@ -350,7 +352,8 @@
   window.addEventListener('pointerup',e=>finishHold(e));
   window.addEventListener('pointercancel',e=>finishHold(e,true));
   window.addEventListener('blur',()=>finishHold(null,true));
-  toggle.addEventListener('pointerenter',()=>{if(open||pressState)return;hovered=true;freeze();clear()});toggle.addEventListener('pointerleave',()=>{hovered=false;schedule()});toggle.addEventListener('focus',()=>{if(open||pressState||!toggle.matches(':focus-visible'))return;hovered=true;freeze();clear()});toggle.addEventListener('blur',()=>{hovered=false;schedule()});close.addEventListener('click',()=>closePanel());
+  // Pointer hover never freezes autonomous roaming. Keyboard focus still pauses it.
+  toggle.addEventListener('focus',()=>{if(open||pressState||!toggle.matches(':focus-visible'))return;hovered=true;freeze();clear()});toggle.addEventListener('blur',()=>{hovered=false;schedule()});close.addEventListener('click',()=>closePanel());
   pause.addEventListener('click',()=>{if(media.matches)return;mode=mode==='paused'?'active':'paused';save();clear();pose('idle');render();pause.focus()});
   minimize.addEventListener('click',()=>{mode='minimized';save();clear();closePanel(false);choosePosition(false);if(!dock.hidden)dock.focus()});
   for(const [name,b] of [['tip',tipTab],['quiz',quizTab],['profiles',profileTab]])b.addEventListener('click',()=>{tab=name;poseSequence(name==='quiz'?['question','tablet-think']:name==='profiles'?['phone','whisper','show-phone']:['read','think']);render()});

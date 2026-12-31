@@ -140,3 +140,8 @@
 .debugbot-shell.holding,.debugbot-shell.dragging,.debugbot-dock.holding,.debugbot-dock.dragging{transition:none!important}
 .debugbot-shell.dragging .debugbot-toggle,.debugbot-dock.dragging{cursor:grabbing}
 .debugbot-shell.dragging .debugbot-sprite,.debugbot-dock.dragging .debugbot-sprite{filter:drop-shadow(0 3px 6px #62e7d7bb)}
+
+/* The normal robot is clickable; grab feedback only appears during a real hold. */
+.debugbot-toggle,.debugbot-dock{cursor:pointer}
+.debugbot-shell.holding .debugbot-toggle,.debugbot-dock.holding{cursor:grab}
+.debugbot-shell.dragging .debugbot-toggle,.debugbot-dock.dragging{cursor:grabbing}
