@@ -2,7 +2,7 @@
 
 Public developer portfolio: https://efem360.github.io/. Turkish: https://efem360.github.io/tr/. Arabic: https://efem360.github.io/ar/.
 
-Kemal Kalender develops software including browser extensions, independent userscripts, automation and Turkish text-to-speech applications. Public source and listing links are maintained by the project owner.
+Kemal Kalender describes his work as senior software development with over 13 years of software development experience. His areas include browser extensions, independent userscripts, web applications, automation and Turkish text-to-speech software. Public source and listing links are maintained by the project owner.
 
 ## Public identity and projects
 - GitHub: https://github.com/efem360
@@ -18,3 +18,15 @@ Kemal Kalender develops software including browser extensions, independent users
 - Turkish Speech Synthesizer: https://github.com/efem360/Turkish-Speech-Synthesizer
 
 Other YouTube Master Hub browser distribution information is maintained on the project README. Chrome GitHub development prerelease is not a Chrome Store listing. This optional text summarizes public sources; it does not imply search-engine indexing or verification by any platform.
+
+## Development focus
+- Frontend engineering: JavaScript / TypeScript, React Hooks & Context API, HTML / CSS, Responsive design, Web accessibility.
+- Browser extension engineering: WebExtensions / Manifest V3, Chrome · Firefox · Edge, Tampermonkey / userscripts, DOM lifecycle, Local settings & storage.
+- Backend & API integration: Node.js, Python / Flask, REST APIs, Service integration, Text-to-speech integration.
+- Automation & developer tooling: Browser automation, DOM workflow automation, CLI & script tooling, Python test tooling, Rust · experimental tooling.
+- Software quality & reliability: Automated & manual testing, Regression testing, Cross-browser QA, Lifecycle & compatibility, Performance checks.
+- Source control & release delivery: Git / GitHub, GitHub Actions / CI, npm & package builds, Versioned releases, Store submission / webhooks.
+- Systems & web operations: Linux CLI, Windows Server / RDP, cPanel / WHM, DNS & domain configuration, MX / SPF / DKIM.
+- AI-assisted software engineering: ChatGPT / OpenAI, Claude, Gemini, Agent & prompt workflows, AI-assisted review / testing.
+
+Rust is described as experimental tooling, not the browser runtime. AI tools are used for software development workflows, not claimed as model-training specialization. Public source, tests and release evidence are linked from the site and project documentation.
