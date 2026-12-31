@@ -14,7 +14,7 @@ All GitHub Pages publishing files are in `docs/`. The published URLs remain unch
 - `docs/robots.txt`, `docs/sitemap.xml`, and `docs/llms.txt` — public discovery files.
 - `docs/.nojekyll` — static Pages publishing marker.
 
-Deploy through Settings → Pages → Deploy from a branch, `main`, `/docs`. No server, API, paid service, account form, build dependency or external script is required. External links open the actual published Firefox, Microsoft Edge and Greasy Fork pages, the GitHub Chrome developer package releases, or Opera project release information.
+Deploy through Settings → Pages → Deploy from a branch, `main`, `/docs`. The static site functions without a server, paid service, account form, build dependency or third-party script. Optional Google Analytics loads only after visitor consent. External links open the actual published Firefox, Microsoft Edge and Greasy Fork pages, the GitHub Chrome developer package releases, or Opera project release information.
 
 ## Local preview
 
@@ -23,6 +23,14 @@ python3 -m http.server 8080 --directory docs
 ```
 
 Open `http://127.0.0.1:8080/` and use the language selector. Verify all 21 pages, the correct selected locale flags, RTL layouts, desktop/mobile sizing, project/store links, canonical and reciprocal hreflang links before publishing changes.
+
+## Optional visitor analytics
+
+The site uses Google's [basic consent mode](https://developers.google.com/tag-platform/security/guides/consent?consentmode=basic). A localized choice is shown before any Google analytics tag loads; accepting and rejecting are equally available. The choice is saved locally, and the footer's preferences control allows withdrawal. Withdrawal disables the measurement ID and expires this site's `_ga` cookies.
+
+Only after consent, the site loads the standard Google tag, sends one canonical `page_view` per document and an `outbound_click` event for the fixed public developer/store URLs. The latter includes a fixed platform label and an allowlisted URL, not arbitrary link data. No custom user ID, user-provided data, email/telephone tracking, advertising personalization, Google Signals or automatic enhanced measurement is used. GA's normal analytics cookies are enabled only after consent; aggregate reports are not a guarantee of anonymity. Canonical page URLs omit query strings and fragments. The property is configured without enhanced measurement, advertising features, or detailed location/device collection to avoid unnecessary collection and duplicate events.
+
+Review the [Google tag privacy configuration](https://developers.google.com/tag-platform/security/guides/privacy), [pageview configuration](https://developers.google.com/analytics/devguides/collection/ga4/views), and [Google privacy information](https://policies.google.com/technologies/partner-sites) when updating this implementation. This is not a legal compliance certification.
 
 ## Search visibility
 
