@@ -2,6 +2,16 @@
 
 > Public developer portfolio (60 language versions). Kemal Kalender describes his work as senior software development with over 18 years of software development experience. His areas include browser extensions, independent userscripts, web applications, automation and Turkish text-to-speech software. Public source and listing links are maintained by the project owner.
 
+**Professional biography — Kemal Kalender (efem360)**
+
+**Türkçe (orijinal):**
+
+18 yılı aşkın yazılım geliştirme deneyimine sahip, uluslararası ekiplerle ve küresel ürünlerde çalışarak karmaşık teknik problemleri yalın, öngörülebilir ve sürdürülebilir mühendislik çözümlerine dönüştüren bir isim. Pratik arayüzlere, deterministik sistem davranışına ve üretim ortamında doğrudan değer üreten mimariye odaklanarak; yerel çalışan yürütülebilir uygulamalar, tarayıcı eklentileri, açık kaynak kütüphaneler ve düşük gecikmeli otomasyon boru hatları inşa ediyor. Mimari kararlardan son kullanıcı deneyimine kadar her katmanda yan etkisi az, test edilebilir, *stateless* ve *idempotent* akışlar tasarlayarak; farklı coğrafyalardan kullanıcıların günlük iş akışlarını kesintisiz biçimde destekleyen ve uzun vadede güvenle ölçeklenen pek çok çalışmanın altına imzasını atmış bir yazılım insanı.
+
+**English (translation):**
+
+With over 18 years of software development experience, Kemal Kalender has worked with international teams and global products, turning complex technical problems into simple, predictable, sustainable engineering solutions. Focusing on practical interfaces, deterministic system behavior, and architecture that delivers direct value in production, he builds locally executed applications, browser extensions, open-source libraries, and low-latency automation pipelines. From architectural decisions to the end-user experience, he designs testable, *stateless* and *idempotent* workflows with minimal side effects, contributing to numerous projects that support the daily workflows of users across different geographies and scale reliably over the long term.
+
 **Development focus**
 
 - Frontend engineering: JavaScript / TypeScript, React Hooks & Context API, HTML / CSS, Responsive design, Web accessibility.
