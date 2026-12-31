@@ -1,5 +1,5 @@
 {
-  "checked_at": "2026-12-31T13:03:34Z",
+  "checked_at": "2026-12-31T17:31:53Z",
   "metrics": {
     "greasy": {
       "scripts": 22,
@@ -37,14 +37,14 @@
     "opera": null
   },
   "source_checked_at": {
-    "greasy": "2026-12-31T13:03:34Z",
-    "firefox": "2026-12-31T13:03:34Z",
-    "edge": "2026-12-31T13:03:34Z",
-    "chrome": "2026-12-31T13:03:34Z",
-    "ytmh": "2026-12-31T13:03:34Z",
-    "userscripts": "2026-12-31T13:03:34Z",
-    "analytics": "2026-12-31T13:03:34Z",
-    "bio": "2026-12-31T13:03:34Z"
+    "greasy": "2026-12-31T17:31:53Z",
+    "firefox": "2026-12-31T17:31:53Z",
+    "edge": "2026-12-31T17:31:53Z",
+    "chrome": "2026-12-31T17:31:53Z",
+    "ytmh": "2026-12-31T17:31:53Z",
+    "userscripts": "2026-12-31T17:31:53Z",
+    "analytics": "2026-12-31T17:31:53Z",
+    "bio": "2026-12-31T17:31:53Z"
   },
   "stale_sources": [],
   "successful_sources": [
