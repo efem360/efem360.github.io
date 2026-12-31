@@ -2,7 +2,7 @@
 (() => {
   const panel=document.querySelector('.store-statistics');
   if(!panel)return;
-  const keys={'greasy.scripts':'scripts','greasy.installs':'installs','greasy.daily_installs':'daily_installs','firefox.daily_users':'daily_users','firefox.weekly_downloads':'weekly_downloads','edge.active_installs':'active_installs','edge.ratings':'ratings','chrome.downloads':'downloads','chrome.releases':'releases','chrome.release_asset_downloads':'release_asset_downloads','ytmh.stars':'stars','ytmh.forks':'forks','userscripts.stars':'stars','userscripts.forks':'forks','speech.stars':'stars','speech.forks':'forks'};
+  const keys={'greasy.scripts':'scripts','greasy.installs':'installs','greasy.daily_installs':'daily_installs','firefox.daily_users':'daily_users','firefox.weekly_downloads':'weekly_downloads','edge.active_installs':'active_installs','edge.ratings':'ratings','chrome.downloads':'downloads','chrome.releases':'releases','chrome.release_asset_downloads':'release_asset_downloads','ytmh.stars':'stars','ytmh.forks':'forks','userscripts.stars':'stars','userscripts.forks':'forks','bio.visitors':'visitors','analytics.visitors':'visitors'};
   const raw='https://raw.githubusercontent.com/efem360/efem360.github.io/main/docs/assets/store-stats.json';
   let loading=false, latest=-Infinity;
   const render=snapshot=>{
@@ -32,7 +32,12 @@
       const full=el.dataset.stat;
       if(!Object.hasOwn(keys,full))continue;
       const value=snapshot.metrics[full.split('.')[0]]?.[keys[full]];
-      el.textContent=Number.isSafeInteger(value)&&value>=0?formatter.format(value):panel.dataset.unavailable;
+      el.textContent=Number.isSafeInteger(value)&&value>=0?formatter.format(value):(full==='bio.visitors'||full==='analytics.visitors'?'—':panel.dataset.unavailable);
+      if(full==='bio.visitors'||full==='analytics.visitors'){
+        const available=Number.isSafeInteger(value)&&value>=0;
+        if(!available)el.setAttribute('aria-label',panel.dataset.unavailable);else el.removeAttribute('aria-label');
+        el.title=available?'30d':panel.dataset.unavailable;
+      }
     }
   };
   async function read(url){

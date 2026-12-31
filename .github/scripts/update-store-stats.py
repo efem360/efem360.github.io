@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Read public first-party store metrics; no secrets, credentials or writes to stores."""
+"""Read first-party metrics and optional authorized aggregate GA4 reports."""
 import concurrent.futures, datetime, json, urllib.request, urllib.error, re, sys, os
 from pathlib import Path
 SOURCES = {
@@ -8,8 +8,7 @@ SOURCES = {
   "edge": "https://microsoftedge.microsoft.com/addons/getproductdetailsbycrxid/hbjpapdoflfmkmicdbgepaijghnkeoap",
   "chrome": "https://api.github.com/repos/efem360/YouTube-Master-Hub/releases?per_page=100",
   "ytmh": "https://api.github.com/repos/efem360/YouTube-Master-Hub",
-  "userscripts": "https://api.github.com/repos/efem360/Tampermonkey-Scripts",
-  "speech": "https://api.github.com/repos/efem360/Turkish-Speech-Synthesizer"
+  "userscripts": "https://api.github.com/repos/efem360/Tampermonkey-Scripts"
 }
 def integer(value):
     if type(value) is not int or value < 0: raise ValueError("Invalid count")
@@ -27,7 +26,7 @@ def read(key):
         if r.status != 200 or r.geturl().split('/')[2] != SOURCES[key].split('/')[2]: raise ValueError("Unexpected response")
         if key == "chrome" and 'rel="next"' in r.headers.get("Link",""): raise ValueError("More release pages than bounded collector supports")
         body = json.loads(r.read(2_000_000))
-    if key in {"ytmh","userscripts","speech"}:
+    if key in {"ytmh","userscripts"}:
         if body["private"] or body["full_name"].lower() != SOURCES[key].split("/repos/")[1].lower(): raise ValueError("Unexpected repository")
         return {"stars":integer(body["stargazers_count"]), "forks":integer(body["forks_count"])}
     if key == "greasy":
@@ -45,6 +44,37 @@ def read(key):
         assets = [a for r in body if not r["draft"] for a in r["assets"] if re.fullmatch(r"youtube-master-hub-chrome-[A-Za-z0-9.-]+\.zip",a["name"])]
         if not assets or len({a["id"] for a in assets}) != len(assets): raise ValueError("Invalid release assets")
         return {"downloads":sum(integer(a["download_count"]) for a in assets), "assets":len(assets), "releases":len([r for r in body if not r["draft"]]), "release_asset_downloads":sum(integer(a["download_count"]) for r in body if not r["draft"] for a in r["assets"])}
+def read_analytics():
+    # Only authorized, aggregate website traffic. Never publish credentials or user-level records.
+    from google.oauth2 import service_account
+    from google.auth.transport.requests import AuthorizedSession
+    property_id = os.environ.get("GA4_PROPERTY_ID", "")
+    if not re.fullmatch(r"[0-9]+", property_id):
+        raise ValueError("Invalid GA4 property ID")
+    account = json.loads(os.environ["GA4_SERVICE_ACCOUNT_JSON"])
+    credentials = service_account.Credentials.from_service_account_info(
+        account, scopes=["https://www.googleapis.com/auth/analytics.readonly"])
+    with AuthorizedSession(credentials) as session:
+        response = session.post(
+            f"https://analyticsdata.googleapis.com/v1beta/properties/{property_id}:runReport",
+            json={"dateRanges":[{"startDate":"29daysAgo","endDate":"today"}],
+                  "dimensions":[{"name":"hostName"}],
+                  "metrics":[{"name":"totalUsers"}],
+                  "dimensionFilter":{"filter":{"fieldName":"hostName","stringFilter":{"matchType":"EXACT","value":"efem360.github.io","caseSensitive":False}}}},
+            timeout=20, allow_redirects=False)
+        if response.status_code != 200:
+            raise ValueError("GA4 report unavailable")
+        body = response.json()
+    if [metric["name"] for metric in body.get("metricHeaders",[])] != ["totalUsers"]:
+        raise ValueError("Unexpected GA4 metrics")
+    if body.get("metadata",{}).get("subjectToThresholding"):
+        raise ValueError("GA4 report is thresholded")
+    rows = body.get("rows",[])
+    if len(rows) != 1 or rows[0]["dimensionValues"][0]["value"].lower() != "efem360.github.io":
+        raise ValueError("No verified website row in GA4 report")
+    value = rows[0]["metricValues"][0]["value"]
+    if not re.fullmatch(r"[0-9]+", value): raise ValueError("Invalid visitor count")
+    return {"visitors":integer(int(value))}
 def main():
     now=datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds").replace("+00:00","Z")
     out={"checked_at":now,"metrics":{},"source_checked_at":{},"stale_sources":[],"successful_sources":[]}
@@ -54,6 +84,11 @@ def main():
         previous={}
     with concurrent.futures.ThreadPoolExecutor(max_workers=3) as executor:
         futures={k:executor.submit(read,k) for k in SOURCES}
+        if os.environ.get('GA4_PROPERTY_ID') and os.environ.get('GA4_SERVICE_ACCOUNT_JSON'):
+            futures['analytics']=executor.submit(read_analytics)
+        else:
+            out['metrics']['analytics']=None
+            print('analytics: GA4 report access not configured',file=sys.stderr)
         for key,future in futures.items():
             try:
                 out["metrics"][key]=future.result()
@@ -66,6 +101,8 @@ def main():
                     out["source_checked_at"][key]=previous.get("source_checked_at",{}).get(key,previous.get("checked_at"))
                     out["stale_sources"].append(key)
                 print(f"{key}: unavailable ({type(exc).__name__}, HTTP {getattr(exc,'code','n/a')}); retained last verified value if available",file=sys.stderr)
+    # Bio.link has a separate authenticated dashboard; no verified public data API yet.
+    out["metrics"]["bio"]=None
     out["metrics"]["opera"]=None
     print(json.dumps(out,ensure_ascii=False,indent=2))
 if __name__ == "__main__": main()

@@ -405,3 +405,8 @@ html[dir="rtl"] .country-status,html[dir="rtl"] .language-status{text-align:righ
 .footer-quote-punctuation{color:#fff;text-shadow:0 0 5px rgba(255,255,255,.14)}
 .footer-quote-string{color:#b7edaa}
 @media(max-width:720px){.footer .footer-typing{order:-1}}
+
+/* Visit statistics uses the same compact two-column value-first grid on every viewport. */
+.store-stat.visit-stat dl{grid-template-columns:repeat(2,minmax(0,1fr))}
+.store-stat.visit-stat dt a{color:inherit;text-decoration:none}
+.store-stat.visit-stat dt a:hover{text-decoration:underline}
