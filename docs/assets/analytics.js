@@ -24,6 +24,7 @@
     ["https://github.com/efem360/Tampermonkey-Scripts", "github"],
     ["https://github.com/efem360/Turkish-Speech-Synthesizer", "github"],
     ["https://github.com/efem360/YouTube-Master-Hub/blob/main/docs/SOURCE-CATALOG.md", "github"],
+    ["https://github.com/efem360/YouTube-Master-Hub/blob/main/docs/SOURCE-CATALOG.tr.md", "github"],
     ["https://github.com/efem360/YouTube-Master-Hub/releases", "chrome_developer_package"],
     ["https://github.com/efem360/YouTube-Master-Hub#opera-review", "opera_release_information"],
     ["https://github.com/efem360/YouTube-Master-Hub/blob/main/README.TR.md#opera-review", "opera_release_information"],

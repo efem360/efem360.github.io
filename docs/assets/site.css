@@ -64,3 +64,18 @@ html[lang="hi"] h2,html[lang="bn"] h2,html[lang="th"] h2,html[lang="km"] h2,html
 .analytics-actions button:hover,.analytics-preferences:hover{border-color:var(--accent);background:#20384b}
 .analytics-actions button:focus-visible,.analytics-preferences:focus-visible{outline:3px solid #f4ce78;outline-offset:3px}
 @media(max-width:520px){.analytics-consent{padding:16px}.analytics-actions button{font-size:13px}.analytics-consent p{font-size:13px}}
+
+html[lang="he"] body{font-family:"Noto Sans Hebrew",Tahoma,Arial,system-ui,sans-serif}
+
+html[lang="ta"] body{font-family:"Noto Sans Tamil",system-ui,sans-serif}
+html[lang="te"] body{font-family:"Noto Sans Telugu",system-ui,sans-serif}
+html[lang="mr"] body,html[lang="ne"] body{font-family:"Noto Sans Devanagari",system-ui,sans-serif}
+html[lang="gu"] body{font-family:"Noto Sans Gujarati",system-ui,sans-serif}
+html[lang="pa-Guru"] body{font-family:"Noto Sans Gurmukhi",system-ui,sans-serif}
+html[lang="my"] body{font-family:"Noto Sans Myanmar",system-ui,sans-serif}
+html[lang="si"] body{font-family:"Noto Sans Sinhala",system-ui,sans-serif}
+html[lang="am"] body{font-family:"Noto Sans Ethiopic",system-ui,sans-serif}
+html[lang="ta"] h1,html[lang="te"] h1,html[lang="mr"] h1,html[lang="gu"] h1,html[lang="pa-Guru"] h1,html[lang="ne"] h1,html[lang="my"] h1,html[lang="si"] h1,html[lang="am"] h1{line-height:1.2}
+
+/* Keep the explicitly opened language selector usable above optional consent on small screens. */
+.language-switch[open]{z-index:60}

@@ -1,13 +1,13 @@
 # efem360 — developer portfolio
 
-Public static developer portfolio: [https://efem360.github.io/](https://efem360.github.io/). The site is available in 21 language versions, with a keyboard-operable locale selector and locally served flag artwork. The languages indicate content localization, not language proficiency or nationality.
+Public static developer portfolio: [https://efem360.github.io/](https://efem360.github.io/). The site is available in 50 language versions, with a keyboard-operable locale selector and locally served flag artwork. The languages indicate content localization, not language proficiency or nationality.
 
 ## Source layout
 
 All GitHub Pages publishing files are in `docs/`. The published URLs remain unchanged; the `docs/` directory is the publishing source, not part of the public URL.
 
 - `docs/index.html` — English homepage.
-- `docs/{tr,ar,es,zh,de,fr,ja,ko,ru,pt-br,hi,bn,id,ur,fa,vi,th,it,pl,km}/index.html` — localized pages; Arabic, Urdu and Persian use RTL.
+- `docs/{tr,ar,es,zh,de,fr,ja,ko,ru,pt-br,hi,bn,id,ur,fa,vi,th,it,pl,km,nl,sv,nb,da,fi,cs,sk,hu,ro,bg,el,uk,he,ms,fil,sw,az,uz,sr,ta,te,mr,gu,pa,ne,my,si,kk,am}/index.html` — localized pages; Arabic, Urdu, Persian and Hebrew use RTL.
 - `docs/assets/site.css` — shared responsive design.
 - `docs/assets/project-*.svg` — original public profile artwork reused from the owner's [profile repository](https://github.com/efem360/efem360).
 - `docs/assets/flags/` — local locale flag artwork; source attribution and MIT license included in that folder.
@@ -22,7 +22,7 @@ Deploy through Settings → Pages → Deploy from a branch, `main`, `/docs`. The
 python3 -m http.server 8080 --directory docs
 ```
 
-Open `http://127.0.0.1:8080/` and use the language selector. Verify all 21 pages, the correct selected locale flags, RTL layouts, desktop/mobile sizing, project/store links, canonical and reciprocal hreflang links before publishing changes.
+Open `http://127.0.0.1:8080/` and use the language selector. Verify all 50 pages, the correct selected locale flags, RTL layouts, desktop/mobile sizing, project/store links, canonical and reciprocal hreflang links before publishing changes.
 
 ## Optional visitor analytics
 
