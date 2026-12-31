@@ -1,5 +1,5 @@
 {
-  "checked_at": "2026-12-31T05:05:47Z",
+  "checked_at": "2026-12-31T05:09:19Z",
   "metrics": {
     "greasy": {
       "scripts": 22,
@@ -10,28 +10,14 @@
       "daily_users": 2,
       "weekly_downloads": 0
     },
-    "chrome": {
-      "downloads": 12,
-      "assets": 3,
-      "releases": 3,
-      "release_asset_downloads": 25
-    },
-    "ytmh": {
-      "stars": 1,
-      "forks": 0
-    },
-    "userscripts": {
-      "stars": 2,
-      "forks": 0
-    },
-    "speech": {
-      "stars": 1,
-      "forks": 0
-    },
     "edge": {
       "active_installs": 0,
       "ratings": 0
     },
+    "chrome": null,
+    "ytmh": null,
+    "userscripts": null,
+    "speech": null,
     "opera": null
   }
 }
