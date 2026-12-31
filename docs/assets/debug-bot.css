@@ -128,7 +128,7 @@
 
 
 /* A scroll follows document coordinates; the return to a safe area is animated. */
-.debugbot-shell.scroll-follow .debugbot-toggle,.debugbot-shell.catching-up .debugbot-toggle{pointer-events:none}
+.debugbot-shell.scroll-follow .debugbot-toggle,.debugbot-shell.catching-up .debugbot-toggle{pointer-events:auto}
 .debugbot-shell.catching-up:not(.no-travel){transition:transform var(--catchup-duration,900ms) linear}
 .debugbot-shell.catching-up:is([data-pose="walk-left"],[data-pose="walk-right"]) .debugbot-sprite{animation:debugbot-run .19s ease-in-out infinite alternate}
 @keyframes debugbot-run{from{transform:translateY(0) rotate(-2deg)}to{transform:translateY(-4px) rotate(2deg)}}

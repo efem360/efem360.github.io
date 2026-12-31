@@ -293,15 +293,22 @@
       if(!result?.travel){pose('idle');schedule()}
     },125);
   }
-  // A stationary two-second press turns into a drag; ordinary clicks and keyboard
-  // activation continue to open the conversation. Pointer capture works for mouse,
-  // pen and touch and keeps the grab offset stable rather than snapping to the cursor.
+  // A normal mouse drag activates after a few pixels; a stationary two-second
+  // hold is also supported (including touch), without turning a click into a drag.
   function placeDragged(state,x,y){
     const r=state.node.getBoundingClientRect();
     const px=Math.round(Math.max(4,Math.min(Math.max(4,innerWidth-r.width-4),x-state.offsetX)));
     const py=Math.round(Math.max(4,Math.min(Math.max(4,innerHeight-r.height-4),y-state.offsetY)));
     state.node.style.transform='translate3d('+px+'px,'+py+'px,0)';
     lastKnown={x:px,y:py};
+  }
+  function activateDrag(state){
+    if(pressState!==state||state.cancelled||blocked||document.hidden)return false;
+    clearTimeout(holdTimer);holdTimer=0;
+    state.ready=true;state.node.classList.remove('holding');state.node.classList.add('dragging');
+    if(open){open=false;panel.hidden=true;toggle.setAttribute('aria-expanded','false')}
+    pose('idle');bubble.hidden=true;
+    return true;
   }
   function beginHold(e,button,node){
     if(blocked||pressState||e.isPrimary===false||e.button!==0)return;
@@ -312,29 +319,24 @@
     scrolling=false;shell.classList.remove('scroll-follow','catching-up');
     shell.style.removeProperty('--catchup-duration');
     const state={id:e.pointerId,button,node,startX:e.clientX,startY:e.clientY,
-      offsetX:e.clientX-r.left,offsetY:e.clientY-r.top,ready:false,cancelled:false};
+      offsetX:e.clientX-r.left,offsetY:e.clientY-r.top,pointerType:e.pointerType,ready:false,cancelled:false};
     pressState=state;node.classList.add('holding');
     try{button.setPointerCapture(e.pointerId)}catch{}
-    holdTimer=setTimeout(()=>{
-      if(pressState!==state||state.cancelled||blocked||document.hidden)return;
-      state.ready=true;node.classList.remove('holding');node.classList.add('dragging');
-      if(open){open=false;panel.hidden=true;toggle.setAttribute('aria-expanded','false')}
-      pose('idle');bubble.hidden=true;
-    },2000);
+    holdTimer=setTimeout(()=>activateDrag(state),2000);
   }
   function moveHold(e){
     const state=pressState;if(!state||e.pointerId!==state.id)return;
     if(!state.ready){
-      if(Math.hypot(e.clientX-state.startX,e.clientY-state.startY)>12){
-        state.cancelled=true;clearTimeout(holdTimer);state.node.classList.remove('holding');
-      }
-      return;
+      const distance=Math.hypot(e.clientX-state.startX,e.clientY-state.startY);
+      if(state.pointerType!=='touch'&&distance>=5){if(!activateDrag(state))return}
+      else return;
     }
     if(e.cancelable)e.preventDefault();
     placeDragged(state,e.clientX,e.clientY);
   }
   function finishHold(e,cancelled=false){
     const state=pressState;if(!state||(e&&e.pointerId!==state.id))return;
+    if(!cancelled&&e&&!state.ready&&state.pointerType!=='touch'&&Math.hypot(e.clientX-state.startX,e.clientY-state.startY)>=5)activateDrag(state);
     clearTimeout(holdTimer);holdTimer=0;pressState=null;
     state.node.classList.remove('holding','dragging');
     suppressClick=state.ready||state.cancelled||cancelled;
@@ -343,7 +345,7 @@
     if(state.ready){
       hovered=false;pose('idle');
       // Resume autonomous movement; paused/minimized mode remains unchanged.
-      phase=0;if(!blocked&&!document.hidden)schedule(650);
+      phase=0;if(!blocked&&!document.hidden)schedule(1800);
     }else if(!blocked&&!document.hidden)schedule();
   }
   function handleRobotClick(e){
