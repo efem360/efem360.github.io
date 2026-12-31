@@ -1,6 +1,6 @@
 # Kemal Kalender (efem360)
 
-> Public developer portfolio (60 language versions). Kemal Kalender describes his work as senior software development with over 13 years of software development experience. His areas include browser extensions, independent userscripts, web applications, automation and Turkish text-to-speech software. Public source and listing links are maintained by the project owner.
+> Public developer portfolio (60 language versions). Kemal Kalender describes his work as senior software development with over 18 years of software development experience. His areas include browser extensions, independent userscripts, web applications, automation and Turkish text-to-speech software. Public source and listing links are maintained by the project owner.
 
 **Development focus**
 
