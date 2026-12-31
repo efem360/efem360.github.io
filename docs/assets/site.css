@@ -385,3 +385,19 @@ html[dir="rtl"] .country-status,html[dir="rtl"] .language-status{text-align:righ
 .project-card.maps-standard .project-figures dt{overflow-wrap:anywhere}
 .project-card.instagram-standard ul.card-links{margin:auto 0 0;padding:0;gap:5px 14px;list-style:none}
 .project-card.instagram-standard .project-feature-list li{font-size:12px;line-height:1.5}
+
+/* Uniform public statistic tiles, including the four-metric YouTube-Master-Hub reference. */
+.stats-grid{grid-auto-rows:1fr;align-items:stretch}
+.stats-grid>.store-stat{align-self:stretch;min-width:0}
+.stats-grid>.store-stat .stat-metric{min-width:0}
+.stats-grid>.store-stat .stat-metric dd{max-width:100%;overflow-wrap:anywhere}
+.stats-grid>.store-stat .stat-metric dt{min-width:0;overflow-wrap:anywhere}
+.stats-grid>.store-stat .stat-metric{flex-direction:column-reverse;align-items:flex-start;gap:2px}
+/* Animated footer motto, independent of analytics and the robot. */
+.footer .footer-typing{position:relative;display:grid;align-self:center;min-width:0;max-width:100%;margin:0;text-align:end;color:var(--accent);font-size:clamp(13px,1.45vw,16px);font-weight:650;line-height:1.5;overflow-wrap:anywhere}
+.footer-quote-sr,.footer-quote-visible{grid-area:1/1}
+.footer-quote-sr{opacity:0;pointer-events:none;user-select:none}
+.footer-typing.is-typing .footer-quote-visible::after{content:"";display:inline-block;border-inline-end:2px solid currentColor;height:1em;vertical-align:-.12em;margin-inline-start:2px;animation:footer-caret .7s step-end infinite}
+@keyframes footer-caret{50%{opacity:0}}
+@media(max-width:760px){.footer .footer-typing{align-self:flex-start;text-align:start}}
+@media(prefers-reduced-motion:reduce){.footer-typing.is-typing .footer-quote-visible::after{animation:none}}
