@@ -79,3 +79,9 @@ html[lang="ta"] h1,html[lang="te"] h1,html[lang="mr"] h1,html[lang="gu"] h1,html
 
 /* Keep the explicitly opened language selector usable above optional consent on small screens. */
 .language-switch[open]{z-index:60}
+
+html[lang="ka"] body{font-family:"Noto Sans Georgian",system-ui,sans-serif}
+html[lang="hy"] body{font-family:"Noto Sans Armenian",system-ui,sans-serif}
+html[lang="lo"] body{font-family:"Noto Sans Lao",system-ui,sans-serif}
+html[lang="ka"] h1,html[lang="hy"] h1,html[lang="lo"] h1{line-height:1.2}
+html[lang="lo"] h2,html[lang="lo"] h3{line-height:1.45}
