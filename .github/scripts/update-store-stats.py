@@ -5,6 +5,7 @@ from pathlib import Path
 SOURCES = {
   "greasy": "https://api.greasyfork.org/en/users/929592.json",
   "firefox": "https://addons.mozilla.org/api/v5/addons/addon/youtube-master-hub/",
+  "edge": "https://microsoftedge.microsoft.com/addons/getproductdetailsbycrxid/hbjpapdoflfmkmicdbgepaijghnkeoap",
   "chrome": "https://api.github.com/repos/efem360/YouTube-Master-Hub/releases?per_page=100",
   "ytmh": "https://api.github.com/repos/efem360/YouTube-Master-Hub",
   "userscripts": "https://api.github.com/repos/efem360/Tampermonkey-Scripts",
@@ -30,6 +31,9 @@ def read(key):
     if key == "firefox":
         if body["slug"] != "youtube-master-hub": raise ValueError("Unexpected add-on")
         return {"daily_users": integer(body["average_daily_users"]), "weekly_downloads":integer(body["weekly_downloads"])}
+    if key == "edge":
+        if body["crxId"] != "hbjpapdoflfmkmicdbgepaijghnkeoap" or body["developer"] != "efem360" or body["name"] != "YouTube Master Hub": raise ValueError("Unexpected Edge add-on")
+        return {"active_installs":integer(body["activeInstallCount"]), "ratings":integer(body["ratingCount"])}
     if key == "chrome":
         assets = [a for r in body if not r["draft"] for a in r["assets"] if re.fullmatch(r"youtube-master-hub-chrome-[A-Za-z0-9.-]+\.zip",a["name"])]
         if not assets or len({a["id"] for a in assets}) != len(assets): raise ValueError("Invalid release assets")
@@ -41,6 +45,6 @@ def main():
         for key,future in futures.items():
             try: out["metrics"][key]=future.result()
             except Exception: out["metrics"][key]=None; print(f"{key}: unavailable (request or schema validation failed)",file=sys.stderr)
-    out["metrics"].update({"edge":None,"opera":None})
+    out["metrics"]["opera"]=None
     print(json.dumps(out,ensure_ascii=False,indent=2))
 if __name__ == "__main__": main()
