@@ -1,6 +1,6 @@
 # efem360 — developer portfolio
 
-Static bilingual portfolio intended for [GitHub Pages](https://efem360.github.io/). English: `index.html`; Turkish: `tr/index.html`. All presentation assets and CSS are local. No analytics, account form, API, build dependency or external script is required.
+Static trilingual portfolio intended for [GitHub Pages](https://efem360.github.io/). English: `index.html`; Turkish: `tr/index.html`; Arabic (RTL): `ar/index.html`. All presentation assets and CSS are local. No analytics, account form, API, build dependency or external script is required.
 
 ## Files
 - `assets/site.css` — shared responsive design.
@@ -15,8 +15,8 @@ Deploy through repository Settings → Pages → Deploy from branch, `main`, `/ 
 python3 -m http.server 8080
 ```
 
-Open `http://127.0.0.1:8080/` and `http://127.0.0.1:8080/tr/`. Review browser links, responsive layouts and both languages before updating the site.
+Open `http://127.0.0.1:8080/`, `http://127.0.0.1:8080/tr/`, and `http://127.0.0.1:8080/ar/`. Review browser links, responsive layouts and all three languages before updating the site.
 
 ## Search visibility
 
-Submit `https://efem360.github.io/sitemap.xml` through Google Search Console after confirming ownership by one of Google's supported verification methods. Sitemap submission is not a guarantee of indexing. The root public IndexNow verification file `d1f70c628a3d4807bf13ac0d52d249d6.txt` is an ownership proof, not a private API credential; submit only genuinely new or changed public URLs via the official IndexNow endpoint. Do not repeatedly submit unchanged pages. Keep the bilingual canonical and hreflang links consistent.
+Submit `https://efem360.github.io/sitemap.xml` through Google Search Console after confirming ownership by one of Google's supported verification methods. Sitemap submission is not a guarantee of indexing. The root public IndexNow verification file `d1f70c628a3d4807bf13ac0d52d249d6.txt` is an ownership proof, not a private API credential; submit only genuinely new or changed public URLs via the official IndexNow endpoint. Do not repeatedly submit unchanged pages. Keep the trilingual canonical and hreflang links consistent.
