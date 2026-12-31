@@ -44,11 +44,10 @@ def read(key):
         assets = [a for r in body if not r["draft"] for a in r["assets"] if re.fullmatch(r"youtube-master-hub-chrome-[A-Za-z0-9.-]+\.zip",a["name"])]
         if not assets or len({a["id"] for a in assets}) != len(assets): raise ValueError("Invalid release assets")
         return {"downloads":sum(integer(a["download_count"]) for a in assets), "assets":len(assets), "releases":len([r for r in body if not r["draft"]]), "release_asset_downloads":sum(integer(a["download_count"]) for r in body if not r["draft"] for a in r["assets"])}
-def read_analytics():
+def read_analytics(property_id, hostname):
     # Only authorized, aggregate website traffic. Never publish credentials or user-level records.
     from google.oauth2 import service_account
     from google.auth.transport.requests import AuthorizedSession
-    property_id = os.environ.get("GA4_PROPERTY_ID", "")
     if not re.fullmatch(r"[0-9]+", property_id):
         raise ValueError("Invalid GA4 property ID")
     account = json.loads(os.environ["GA4_SERVICE_ACCOUNT_JSON"])
@@ -60,7 +59,7 @@ def read_analytics():
             json={"dateRanges":[{"startDate":"29daysAgo","endDate":"today"}],
                   "dimensions":[{"name":"hostName"}],
                   "metrics":[{"name":"totalUsers"}],
-                  "dimensionFilter":{"filter":{"fieldName":"hostName","stringFilter":{"matchType":"EXACT","value":"efem360.github.io","caseSensitive":False}}}},
+                  "dimensionFilter":{"filter":{"fieldName":"hostName","stringFilter":{"matchType":"EXACT","value":hostname,"caseSensitive":False}}}},
             timeout=20, allow_redirects=False)
         if response.status_code != 200:
             raise ValueError("GA4 report unavailable")
@@ -70,8 +69,8 @@ def read_analytics():
     if body.get("metadata",{}).get("subjectToThresholding"):
         raise ValueError("GA4 report is thresholded")
     rows = body.get("rows",[])
-    if len(rows) != 1 or rows[0]["dimensionValues"][0]["value"].lower() != "efem360.github.io":
-        raise ValueError("No verified website row in GA4 report")
+    if len(rows) != 1 or rows[0]["dimensionValues"][0]["value"].lower() != hostname:
+        raise ValueError("No verified hostname row in GA4 report")
     value = rows[0]["metricValues"][0]["value"]
     if not re.fullmatch(r"[0-9]+", value): raise ValueError("Invalid visitor count")
     return {"visitors":integer(int(value))}
@@ -84,11 +83,16 @@ def main():
         previous={}
     with concurrent.futures.ThreadPoolExecutor(max_workers=3) as executor:
         futures={k:executor.submit(read,k) for k in SOURCES}
-        if os.environ.get('GA4_PROPERTY_ID') and os.environ.get('GA4_SERVICE_ACCOUNT_JSON'):
-            futures['analytics']=executor.submit(read_analytics)
-        else:
-            out['metrics']['analytics']=None
-            print('analytics: GA4 report access not configured',file=sys.stderr)
+        # These are separate Analytics properties, verified in Admin > Data streams.
+        ga_sources = {"analytics":("GA4_PROPERTY_ID","efem360.github.io"),
+                      "bio":("GA4_BIO_PROPERTY_ID","bio.link")}
+        for source,(setting,hostname) in ga_sources.items():
+            property_id=os.environ.get(setting)
+            if property_id and os.environ.get("GA4_SERVICE_ACCOUNT_JSON"):
+                futures[source]=executor.submit(read_analytics,property_id,hostname)
+            else:
+                out["metrics"][source]=None
+                print(f"{source}: GA4 report access not configured",file=sys.stderr)
         for key,future in futures.items():
             try:
                 out["metrics"][key]=future.result()
@@ -101,8 +105,6 @@ def main():
                     out["source_checked_at"][key]=previous.get("source_checked_at",{}).get(key,previous.get("checked_at"))
                     out["stale_sources"].append(key)
                 print(f"{key}: unavailable ({type(exc).__name__}, HTTP {getattr(exc,'code','n/a')}); retained last verified value if available",file=sys.stderr)
-    # Bio.link has a separate authenticated dashboard; no verified public data API yet.
-    out["metrics"]["bio"]=None
     out["metrics"]["opera"]=None
     print(json.dumps(out,ensure_ascii=False,indent=2))
 if __name__ == "__main__": main()
