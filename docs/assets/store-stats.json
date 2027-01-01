@@ -1,11 +1,11 @@
 {
-  "checked_at": "2027-01-01T05:59:35Z",
+  "checked_at": "2027-01-01T06:13:16Z",
   "metrics": {
     "gmh_firefox": null,
     "greasy": {
       "scripts": 50,
       "installs": 8,
-      "daily_installs": 5
+      "daily_installs": 4
     },
     "firefox": {
       "daily_users": 2,
@@ -77,25 +77,25 @@
     "opera": null
   },
   "source_checked_at": {
-    "greasy": "2027-01-01T05:59:35Z",
-    "firefox": "2027-01-01T05:59:35Z",
-    "edge": "2027-01-01T05:59:35Z",
-    "chrome": "2027-01-01T05:59:35Z",
-    "ytmh": "2027-01-01T05:59:35Z",
-    "userscripts": "2027-01-01T05:59:35Z",
-    "gmh": "2027-01-01T05:59:35Z",
-    "ytmh_traffic": "2027-01-01T05:59:35Z",
-    "userscripts_releases": "2027-01-01T05:59:35Z",
-    "userscripts_traffic": "2027-01-01T05:59:35Z",
-    "gmh_releases": "2027-01-01T05:59:35Z",
-    "gmh_traffic": "2027-01-01T05:59:35Z",
-    "speech": "2027-01-01T05:59:35Z",
-    "speech_releases": "2027-01-01T05:59:35Z",
-    "speech_traffic": "2027-01-01T05:59:35Z",
-    "gmh_edge": "2027-01-01T05:59:35Z",
-    "gmh_chrome": "2027-01-01T05:59:35Z",
-    "analytics": "2027-01-01T05:59:35Z",
-    "bio": "2027-01-01T05:59:35Z"
+    "greasy": "2027-01-01T06:13:16Z",
+    "firefox": "2027-01-01T06:13:16Z",
+    "edge": "2027-01-01T06:13:16Z",
+    "chrome": "2027-01-01T06:13:16Z",
+    "ytmh": "2027-01-01T06:13:16Z",
+    "userscripts": "2027-01-01T06:13:16Z",
+    "gmh": "2027-01-01T06:13:16Z",
+    "ytmh_traffic": "2027-01-01T06:13:16Z",
+    "userscripts_releases": "2027-01-01T06:13:16Z",
+    "userscripts_traffic": "2027-01-01T06:13:16Z",
+    "gmh_releases": "2027-01-01T06:13:16Z",
+    "gmh_traffic": "2027-01-01T06:13:16Z",
+    "speech": "2027-01-01T06:13:16Z",
+    "speech_releases": "2027-01-01T06:13:16Z",
+    "speech_traffic": "2027-01-01T06:13:16Z",
+    "gmh_edge": "2027-01-01T06:13:16Z",
+    "gmh_chrome": "2027-01-01T06:13:16Z",
+    "analytics": "2027-01-01T06:13:16Z",
+    "bio": "2027-01-01T06:13:16Z"
   },
   "stale_sources": [],
   "successful_sources": [
