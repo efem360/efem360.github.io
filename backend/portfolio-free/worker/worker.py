@@ -98,6 +98,7 @@ def process(api,item):
 def main():
     api=API(os.getenv('PORTFOLIO_SCRIPT_URL'),os.getenv('PORTFOLIO_WORKER_SECRET'))
     info=api.call('work')
+    refresh_badges=bool(info.get('badgesDue'))
     complete=failed=0
     attempted=set()
     for _ in range(3):
@@ -108,7 +109,8 @@ def main():
             try:process(api,item);complete+=1
             except Exception:failed+=1
         info=api.call('work')
-    if info.get('badgesDue'):
+        refresh_badges=refresh_badges or bool(info.get('badgesDue'))
+    if refresh_badges:
         result={}
         for platform,read in [('github',live_github),('google',live_google)]:
             try:result[platform]=read()

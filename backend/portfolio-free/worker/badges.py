@@ -31,7 +31,7 @@ def github_badges(html):
         if not title or not asset: continue
         tier="".join(a.xpath(".//*[contains(@class,'achievement-tier-label')]/text()")).strip()
         if not re.fullmatch(r"x[0-9]{1,4}",tier): tier=""
-        seen.add(slug); out.append({"platform":"github","id":slug,"title":title+(" · "+tier if tier else ""),"description":title,"image":asset})
+        seen.add(slug); out.append({"platform":"github","id":slug,"title":title+(" · "+tier if tier else ""),"description":title,"image":asset,**({"tier":tier} if tier else {})})
     if not out: raise RuntimeError("No reliably parsed achievements")
     return out[:500]
 
@@ -47,7 +47,8 @@ def google_badges(html):
         seen.add(asset);dates=card.xpath(".//*[contains(@class,'badge-date')]/text()")
         counters=card.xpath(".//*[contains(@class,'badge-icon-counter')]/text()")
         count="".join(counters).strip(); date=text("".join(dates),80) or ""
-        out.append({"platform":"google","id":hashlib.sha256(asset.encode()).hexdigest()[:24],"title":title+(" · x"+count if count.isdigit() and int(count)>1 else ""),"description":date or title,"image":asset})
+        counter=int(count) if re.fullmatch(r"[0-9]{1,4}",count) and int(count)>0 else None
+        out.append({"platform":"google","id":hashlib.sha256(asset.encode()).hexdigest()[:24],"title":title+(" · x"+count if counter and counter>1 else ""),"description":date or title,"image":asset,**({"counter":counter} if counter else {})})
     if not out:raise RuntimeError("No reliably parsed Google badges")
     return out[:500]
 

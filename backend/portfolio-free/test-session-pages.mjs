@@ -16,7 +16,7 @@ globalThis.fetch=async url=>{const q=new URL(url).searchParams;if(q.get('op')===
  const page=Number(q.get('n'));requests.push(page);active++;maxActive=Math.max(active,maxActive);await new Promise(r=>setTimeout(r,5));active--;return json(image)};
 const session=await loadDocumentSession(base,id,1,{onProgress:(done,total)=>progress.push([done,total])});
 assert.equal(session.manifest.pages,7);assert.equal(session.index,0);assert.deepEqual([...requests].sort((a,b)=>a-b),[1,2,3,4,5,6,7]);
-assert.equal(maxActive,3);assert.deepEqual(progress,Array.from({length:7},(_,i)=>[i+1,7]));
+assert.equal(maxActive,4);assert.deepEqual(progress,Array.from({length:8},(_,i)=>[i,7]));
 const urls=await Promise.all(Array.from({length:7},(_,i)=>session.ensure(i)));
 assert(urls.every(url=>resolveObjectURL(url)?.type==='image/webp'));
 session.prune([6]);assert.equal(await session.ensure(0),urls[0]);assert.equal(await session.ensure(6),urls[6]);assert.equal(requests.length,7);
@@ -27,4 +27,4 @@ globalThis.fetch=async url=>{const q=new URL(url).searchParams;return json(q.get
 await assert.rejects(()=>loadDocumentSession(base,id));
 globalThis.fetch=async url=>json(new URL(url).searchParams.get('op')==='manifest'?manifest:image);
 await assert.rejects(()=>loadDocumentSession(base,id,1,{maxBytes:20}),{message:'Document too large'});
-console.log('PASS: all 7 pages before open, bounded 3 concurrent fetches, stable session URLs after pruning, no refetch, close release, deep-link clamp, failure and memory bounds');
+console.log('PASS: all 7 pages before open, bounded 4 concurrent fetches, stable session URLs after pruning, no refetch, close release, deep-link clamp, failure and memory bounds');

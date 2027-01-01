@@ -1,5 +1,5 @@
 import {safePerson,safeLang,loadCatalog,routeFor,shareURL,DEFAULT_PERSON} from "./catalog-client.mjs?v=loading4";
-import {loadDocumentSession} from "./session-pages.mjs?v=complete5";
+import {loadDocumentSession} from "./session-pages.mjs?v=progress6";
 const $=id=>document.getElementById(id),generic=document.body.dataset.route==="generic",params=new URLSearchParams(location.search);
 const requestedPerson=generic?(params.has("person")?safePerson(params.get("person")):DEFAULT_PERSON):DEFAULT_PERSON;
 const requestedLang=generic?(params.has("lang")?safeLang(params.get("lang")):"tr"):safeLang(document.body.dataset.lang)||"tr";
@@ -24,7 +24,7 @@ function selectors(rows,current,target){target.replaceChildren();const people=ne
   const deep=location.hash.match(/^#page=([1-9][0-9]*)$/),requestedPage=deep?Number(deep[1]):1;
   // Fetch every validated page before exposing the book. All blob URLs are in
   // session memory, not persistent browser storage or public Drive links.
-  const [sessionResult,...assets]=await Promise.allSettled([loadDocumentSession(catalog.base,row.id,requestedPage,{onProgress:(done,total)=>{$("source-message").textContent=messages.load+" "+done+" / "+total}}),script("vendor/page-flip.2.0.7.min.js"),script("vendor/qrcode.js")]);
+  const [sessionResult,...assets]=await Promise.allSettled([loadDocumentSession(catalog.base,row.id,requestedPage,{onProgress:(done,total)=>{const progress=$("cv-progress"),count=$("cv-progress-count");progress.max=total;progress.value=done;count.textContent=String(done).padStart(2,"0")+" / "+String(total).padStart(2,"0");$("source-message").textContent=messages.load+" "+done+" / "+total}}),script("vendor/page-flip.2.0.7.min.js"),script("vendor/qrcode.js")]);
   if(sessionResult.status!=="fulfilled")throw sessionResult.reason;
   provider=sessionResult.value;
   const failedAsset=assets.find(result=>result.status==="rejected");if(failedAsset)throw failedAsset.reason;
