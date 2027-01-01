@@ -1,5 +1,5 @@
 import {safePerson,safeLang,loadCatalog,mediaURL,routeFor,shareURL,DEFAULT_PERSON} from "./catalog-client.mjs";
-import {openPdf} from "./pdf-core.mjs";
+import {openPdf} from "./pdf-core.mjs?v=media3";
 const $=id=>document.getElementById(id),generic=document.body.dataset.route==="generic",params=new URLSearchParams(location.search);
 const requestedPerson=generic?(params.has("person")?safePerson(params.get("person")):DEFAULT_PERSON):DEFAULT_PERSON;
 const requestedLang=generic?(params.has("lang")?safeLang(params.get("lang")):"tr"):safeLang(document.body.dataset.lang)||"tr";
@@ -58,5 +58,5 @@ function makeProvider(pdf,width,height){
   await script("vendor/page-flip.2.0.7.min.js");await script("vendor/qrcode.js");
   $("source-state").hidden=true;document.querySelector(".reader").hidden=false;
   await script("reader.js?v=remote1");
- }catch(err){showState(messages.fail);console.warn("CV source unavailable",err?.name||"Error");}
+ }catch(err){showState(messages.fail);console.warn("CV source unavailable",err?.name||"Error",Number(err?.status)||0,err?.reason||"");}
 })();
