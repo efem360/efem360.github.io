@@ -1,5 +1,5 @@
-import {safePerson,safeLang,loadCatalog,loadOpenDocument,routeFor,shareURL,DEFAULT_PERSON} from "./catalog-client.mjs?v=open8";
-import {loadDocumentSession} from "./session-pages.mjs?v=open8";
+import {safePerson,safeLang,loadCatalog,loadOpenDocument,routeFor,shareURL,DEFAULT_PERSON} from "./catalog-client.mjs?v=perf2";
+import {loadDocumentSession} from "./session-pages.mjs?v=perf2";
 const $=id=>document.getElementById(id),generic=document.body.dataset.route==="generic",params=new URLSearchParams(location.search);
 const requestedPerson=generic?(params.has("person")?safePerson(params.get("person")):DEFAULT_PERSON):DEFAULT_PERSON;
 const requestedLang=generic?(params.has("lang")?safeLang(params.get("lang")):"tr"):safeLang(document.body.dataset.lang)||"tr";

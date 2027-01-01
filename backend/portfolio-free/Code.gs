@@ -261,6 +261,17 @@ function institutionIcon(record){
   const src='data:'+mime+';base64,'+Utilities.base64Encode(bytes);cache.put(key,src,600);return {code:record.code,src};
  }catch(_){return null}
 }
+// Fast, non-sensitive logo hint only: published institution names and marks,
+ // never document titles, source IDs, contents or a claim of verified access.
+function publishedInstitutions(){
+ const registry=institutionRegistry(),seen=new Set(),result=[];
+ for(const doc of rows('document')){
+  const record=registry.get(doc.iconChoice);if(!record||seen.has(record.code)||!/^([1-9][0-9]{0,5})$/.test(record.code))continue;
+  seen.add(record.code);const icon=institutionIcon(record);if(icon?.src)result.push({institution:record.name,icon});
+  if(result.length>=100)break;
+ }
+ return result;
+}
 function publicCatalogue(all,withCategories=false,registry=new Map()){
  const icons=new Map();let iconBudget=500000;
  return {schemaVersion:3,cvs:all.filter(r=>r.kind==='cv').map(publicRow),certificates:all.filter(r=>r.kind==='document').map(r=>{
@@ -300,6 +311,7 @@ function bundleData(r,m,f){
  check();
  return {mode:'bundle',manifest:meta,pages};
 }
+function viewRevision(r,m){return digest("view:"+r.id+":"+r.version+":"+m.folder).slice(0,32)}
 function openDocument(q){
  // Canonical route identifiers only (client normalizes language aliases).
  if(typeof q.personId!=='string'||!/^[a-z0-9][a-z0-9-]{0,39}$/.test(q.personId)||typeof q.lang!=='string'||!/^[a-z]{2,3}(?:-[a-z0-9]{2,8}){0,2}$/.test(q.lang))throw Error('route');
@@ -313,12 +325,21 @@ function openDocument(q){
  // listActive already resolved/validated a private active source. Re-use it
  // rather than repeating the initial catalogue/Drive lookup in another request.
  const r=matches[0],m=manifest(r),f=checkedFolder(m.folder);
- return {id:r.id,catalog,...bundleData(r,m,f)};
+ if(!f.getName().startsWith('pv-'+r.id+'-'+r.version+'-'))throw Error('folder mismatch');
+ const revision=viewRevision(r,m);
+ if(q.cache==='1'&&q.known===revision){
+  activeSource(r.id,r.version,r.kind);
+  const ready=readReady(r.id);if(!ready||ready.version!==r.version||viewRevision(r,ready)!==revision)throw Error('render changed');
+  return {id:r.id,catalog,mode:'cached',revision,manifest:{pages:m.pages,width:m.width,height:m.height}};
+ }
+ const payload=bundleData(r,m,f);
+ return {id:r.id,catalog,...payload,...(q.cache==='1'?{revision}:{})};
 }
 function doGet(e){
  try{
   const q=e&&e.parameter||{},op=q.op||'catalog';
   if(op==='catalog')return json({ok:true,...publicCatalogue(activeCatalogue(undefined,true),q.documentCategories==='1',q.documentCategories==='1'?institutionRegistry():new Map())});
+  if(op==='institutions')return json({ok:true,schemaVersion:1,institutions:publishedInstitutions()});
   if(op==='badges'){if(badgeDue())dispatch('badges');return json({ok:true,...badgeData()})}
   if(op==='open')return json({ok:true,...openDocument(q)});
   if(!['manifest','page','bundle','preview'].includes(op))return fail();
@@ -327,12 +348,18 @@ function doGet(e){
   if(!f.getName().startsWith('pv-'+r.id+'-'+r.version+'-'))return fail();
   if(op==='manifest')return json({ok:true,pages:m.pages,width:m.width,height:m.height});
   if(op==='bundle')return json({ok:true,...bundleData(r,m,f)});
+  const revision=op==='preview'&&q.cache==='1'?viewRevision(r,m):null;
+  if(revision&&q.known===revision){
+   activeSource(r.id,r.version,kind);
+   const ready=readReady(r.id);if(!ready||ready.version!==r.version||viewRevision(r,ready)!==revision)return fail();
+   return json({ok:true,mode:'cached',revision,manifest:{pages:m.pages,width:m.width,height:m.height}});
+  }
   const n=op==='preview'?1:Number(q.n);if(!Number.isInteger(n)||n<1||n>m.pages)return fail();
   const image=singleFile(f,pageName(n));if(image.getMimeType()!=='image/webp'||image.getSize()>12*1024*1024)return fail();
   const bytes=image.getBlob().getBytes();if(!webp(bytes))return fail();
   activeSource(q.id,r.version,kind); // recheck active state and source version just before return
   const ready=readReady(r.id);if(!ready||ready.version!==r.version||ready.folder!==m.folder)return fail();
-  return json({ok:true,...(op==='preview'?{manifest:{pages:m.pages,width:m.width,height:m.height}}:{}),mime:'image/webp',data:Utilities.base64Encode(bytes)});
+  return json({ok:true,...(op==='preview'?{manifest:{pages:m.pages,width:m.width,height:m.height},...(revision?{revision}:{})}:{}),mime:'image/webp',data:Utilities.base64Encode(bytes)});
  }catch(_){return fail()}
 }
 function constantEqual(a,b){if(typeof a!=='string'||typeof b!=='string'||a.length!==b.length)return false;let diff=0;for(let i=0;i<a.length;i++)diff|=a.charCodeAt(i)^b.charCodeAt(i);return diff===0}

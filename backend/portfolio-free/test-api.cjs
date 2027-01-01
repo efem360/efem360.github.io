@@ -100,6 +100,12 @@ console.log('PASS: verified badge dates retain only same-tier history; invalid a
  assert.equal(catalogueReads,1);assert.equal(rechecks,1);assert.equal(pageReads,3);
  assert.equal(result.catalog.schemaVersion,3);assert.equal(result.catalog.cvs.length,2);assert.equal(result.catalog.certificates.length,0);
  assert.equal(result.catalog.cvs[0].description,'[link]');
+ const cachedOpen=q=>sandbox.doGet({parameter:{op:'open',personId:'kemal',lang:'tr',cache:'1',...q}});
+ const initial=cachedOpen({});assert.match(initial.revision,/^[a-f0-9]{32}$/);
+ const beforeCached=pageReads;const cached=cachedOpen({known:initial.revision});
+ assert.equal(cached.mode,'cached');assert.equal(cached.revision,initial.revision);assert(!('pages' in cached));assert.equal(pageReads,beforeCached);
+ sourceActive=false;assert.equal(cachedOpen({known:initial.revision}).ok,false);sourceActive=true;
+ const changed=cachedOpen({known:'0'.repeat(32)});assert.equal(changed.mode,'bundle');
  for(let i=0;i<result.pages.length;i++)assert(Buffer.from(result.pages[i].data,'base64').equals(raster(i+1)));
  const serialized=JSON.stringify(result);
  for(const secret of [folder,'private-source-file','another-private-file','no-raw-object','drive.google.com','"f":','"version":','"link":'])assert(!serialized.includes(secret));
@@ -183,8 +189,25 @@ console.log('PASS: CV scope 2/61; fresh 61-file metadata in one batch; fail-clos
  sandbox.Utilities.base64Encode=bytes=>Buffer.from(bytes).toString('base64');
  const get=()=>sandbox.doGet({parameter:{op:'preview',id}});
  const result=get();assert.equal(result.ok,true);assert.equal(result.manifest.pages,3);assert.equal(checks,2);assert(!JSON.stringify(result).includes(folder));
+ const cache=q=>sandbox.doGet({parameter:{op:'preview',id,cache:'1',...q}});
+ const first=cache({});assert.match(first.revision,/^[a-f0-9]{32}$/);
+ const warm=cache({known:first.revision});assert.equal(warm.mode,'cached');assert(!('data' in warm));
+ revoked=true;assert.equal(cache({known:first.revision}).ok,false);revoked=false;
+ changed=true;assert.equal(cache({known:first.revision}).ok,false);changed=false;
  revoked=true;assert.equal(get().ok,false);revoked=false;
  changed=true;assert.equal(get().ok,false);changed=false;
  bad=true;assert.equal(get().ok,false);
 }
 console.log('PASS: one combined preview, no private metadata; revocation, render change and invalid image rejected');
+
+// Fast logo hints reuse publication choices only, with no document metadata.
+{
+ const doc=rows([],[[...docFixture(),'Sertifika','Fixture institution']])[0];
+ function docFixture(){return ['Fixture doc','https://drive.google.com/file/d/TESTonly1234567890124/view',true,'pdf','Private fixture description']}
+ sandbox.rows=kind=>{assert.equal(kind,'document');return [doc,doc]};
+ sandbox.institutionRegistry=()=>new Map([['Fixture institution',{code:'1',name:'Fixture institution',link:'https://efem360.github.io/assets/badges/institutions/1.webp'}]]);
+ const result=sandbox.doGet({parameter:{op:'institutions'}});
+ assert.equal(result.ok,true);assert.equal(result.institutions.length,1);assert.equal(result.institutions[0].icon.src,'/assets/badges/institutions/1.webp');
+ for(const hidden of ['Fixture doc','Private fixture description','TESTonly','fileId','description'])assert(!JSON.stringify(result).includes(hidden));
+}
+console.log('PASS: immediate institution hint is deduplicated public branding only, no document contents/metadata');

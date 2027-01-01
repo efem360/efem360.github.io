@@ -4,6 +4,27 @@ export function safePerson(value){let s=String(value??"").trim().toLowerCase();r
 export function safeLang(value){let s=String(value??"").trim().toLowerCase();if(s==="kh")s="km";return /^[a-z]{2,3}(?:-[a-z0-9]{2,8}){0,2}$/.test(s)?s:null}
 const safeText=(v,max=160)=>typeof v==="string"&&v.trim()&&v.trim().length<=max?v.trim():null;
 const safeId=v=>typeof v==="string"&&/^[a-f0-9]{32}$/.test(v)?v:null;
+// Optional bounded browser cache of publisher-provided WebP only. The live
+// API must confirm the opaque render revision on EACH new open before reuse.
+const CACHE_NAME="portfolio-raster-v1",CACHE_TTL=24*60*60*1000;
+async function rasterCache(key){
+ if(typeof globalThis.caches==="undefined"||typeof globalThis.location==="undefined")return null;
+ try{
+  const c=await caches.open(CACHE_NAME),url=new URL("/cv/.viewer-cache/"+key,location.origin).href;
+  let saved=null;try{
+   const response=await c.match(url);
+   if(response){const raw=await response.text();if(raw.length<=12*1024*1024){const x=JSON.parse(raw);
+    if(safeId(x.revision)&&Number.isFinite(x.savedAt)&&Date.now()-x.savedAt>=0&&Date.now()-x.savedAt<CACHE_TTL)saved=x;
+   }}
+  }catch{}
+  if(!saved)await c.delete(url);
+  return {saved,clear:()=>c.delete(url).catch(()=>{}),write:async value=>{try{
+   const body=JSON.stringify({...value,savedAt:Date.now()});if(body.length>12*1024*1024)return;
+   await c.delete(url);await c.put(url,new Response(body,{headers:{"content-type":"application/json"}}));
+   const keys=await c.keys();for(const old of keys.slice(0,Math.max(0,keys.length-12)))await c.delete(old);
+  }catch{}}};
+ }catch{return null}
+}
 export function apiBase(config){
  const value=config?.protectedScriptEndpoint;
  if(typeof value!=="string"||!/^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/.test(value))throw Error("Protected API not configured");
@@ -107,10 +128,11 @@ export async function loadOpenDocument(config,person,language){
  if(config?.documentOpenEnabled!==true)return null;
  const base=apiBase(config),personId=safePerson(person),lang=safeLang(language);
  if(!personId||!lang)throw Error("Invalid route");
- let result;
- try{result=await getJSON(endpoint(base,"open",{personId,lang}),14*1024*1024)}
- catch(err){if(err?.message==="Protected API unavailable")return null;throw err}
- if(!onlyKeys(result,["ok","mode","catalog","id","manifest","pages"]))throw Error("Unsafe opening response");
+ let result;const cache=await rasterCache("cv-"+personId+"-"+lang);
+ const args={personId,lang,...(cache?{cache:1,...(cache.saved?{known:cache.saved.revision}:{})}:{})};
+ try{result=await getJSON(endpoint(base,"open",args),14*1024*1024)}
+ catch(err){await cache?.clear();if(err?.message==="Protected API unavailable")return null;throw err}
+ if(!onlyKeys(result,["ok","mode","catalog","id","manifest","pages","revision"]))throw Error("Unsafe opening response");
  const catalog={...checkedOpenCatalogue(result.catalog),base};
  const matches=catalog.cvs.filter(row=>row.personId===personId&&row.language===lang);
  if(result.mode==="not-found"){
@@ -119,13 +141,22 @@ export async function loadOpenDocument(config,person,language){
  }
  if(matches.length!==1||result.id!==matches[0].id)throw Error("Invalid opening source");
  if(!onlyKeys(result.manifest,["pages","width","height"]))throw Error("Invalid opening manifest");
+ if(result.mode==="cached"){
+  if(!cache?.saved||result.revision!==cache.saved.revision||!safeId(result.revision)||result.id!==cache.saved.id||"pages" in result)throw Error("Invalid cached opening");
+  const expected=checkedManifest(result.manifest),cached=cache.saved;
+  if(JSON.stringify(expected)!==JSON.stringify(cached.manifest))throw Error("Changed cached geometry");
+  try{return {mode:"bundle",catalog,row:matches[0],packed:decodeBundle({mode:"bundle",manifest:expected,pages:cached.pages})}}
+  catch(err){await cache.clear();return loadOpenDocument({...config,documentOpenEnabled:true},person,language)}
+ }
  if(result.mode==="individual"){
   if("pages" in result)throw Error("Invalid individual opening");
   checkedManifest(result.manifest);
   return {mode:"individual",catalog,row:matches[0],packed:null};
  }
  if(result.mode!=="bundle"||!Array.isArray(result.pages)||result.pages.some(page=>!onlyKeys(page,["n","mime","data"])))throw Error("Invalid document bundle");
- return {mode:"bundle",catalog,row:matches[0],packed:decodeBundle(result)};
+ const packed=decodeBundle(result);
+ if(cache&&safeId(result.revision))await cache.write({id:result.id,revision:result.revision,manifest:packed.manifest,pages:result.pages});
+ return {mode:"bundle",catalog,row:matches[0],packed};
 }
 // Load the first requested page and its independently protected manifest together.
 // Other page numbers must still be clamped against the manifest before requesting.
@@ -141,12 +172,32 @@ export async function loadOpeningPage(base,id,requestedPage=1){
 // A compact preview needs only the first raster and its protected geometry.
 export async function loadDocumentPreview(base,id){
  if(!safeId(id))throw Error("Invalid source");
- let packed;
- try{packed=await getJSON(endpoint(base,"preview",{id}),17*1024*1024)}
- catch(err){if(err?.message==="Protected API unavailable")return loadOpeningPage(base,id,1);throw err}
- if(!onlyKeys(packed,["ok","manifest","mime","data"])||
+ let packed;const cache=await rasterCache("doc-"+id),args={id,...(cache?{cache:1,...(cache.saved?{known:cache.saved.revision}:{})}:{})};
+ try{packed=await getJSON(endpoint(base,"preview",args),17*1024*1024)}
+ catch(err){await cache?.clear();if(err?.message==="Protected API unavailable")return loadOpeningPage(base,id,1);throw err}
+ if(packed.mode==="cached"){
+  if(!onlyKeys(packed,["ok","mode","manifest","revision"])||!cache?.saved||packed.revision!==cache.saved.revision||!safeId(packed.revision))throw Error("Invalid cached preview");
+  const manifest=checkedManifest(packed.manifest);if(JSON.stringify(manifest)!==JSON.stringify(cache.saved.manifest))throw Error("Changed cached geometry");
+  try{return {manifest,page:rasterBlob(cache.saved),index:0}}
+  catch(err){await cache.clear();return loadDocumentPreview(base,id)}
+ }
+ if(!onlyKeys(packed,["ok","manifest","mime","data","revision"])||
     !onlyKeys(packed.manifest,["pages","width","height"]))throw Error("Invalid protected preview");
- return {manifest:checkedManifest(packed.manifest),page:rasterBlob(packed),index:0};
+ const manifest=checkedManifest(packed.manifest),page=rasterBlob(packed);
+ if(cache&&safeId(packed.revision))await cache.write({revision:packed.revision,manifest,mime:packed.mime,data:packed.data});
+ return {manifest,page,index:0};
+}
+export async function loadInstitutionSummary(config){
+ const result=await getJSON(endpoint(apiBase(config),"institutions"),600000);
+ if(!onlyKeys(result,["ok","schemaVersion","institutions"])||result.schemaVersion!==1||!Array.isArray(result.institutions)||result.institutions.length>100)throw Error("Invalid institution summary");
+ const seen=new Set(),out=[];
+ for(const item of result.institutions){
+  if(!onlyKeys(item,["institution","icon"]))throw Error("Invalid institution summary");
+  const institution=safeText(item.institution,120),icon=safeInstitutionIcon(item.icon);
+  if(!institution||!icon?.src||!(/^[1-9][0-9]{0,5}$/).test(icon.code)||seen.has(icon.code))throw Error("Invalid institution summary");
+  seen.add(icon.code);out.push({institution,icon});
+ }
+ return out;
 }
 export async function loadBadges(config){return getJSON(endpoint(apiBase(config),"badges"))}
 export function genericRoute(person,lang){const p=safePerson(person),l=safeLang(lang);if(!p||!l)throw Error("Invalid route");return "/cv/?person="+encodeURIComponent(p)+"&lang="+encodeURIComponent(l)}
