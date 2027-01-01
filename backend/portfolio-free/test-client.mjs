@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {apiBase,loadCatalog,loadManifest,loadPage,loadOpeningPage} from '../../docs/cv/catalog-client.mjs';
+import {apiBase,loadCatalog,loadManifest,loadPage,loadOpeningPage,loadOpenDocument} from '../../docs/cv/catalog-client.mjs';
 const endpoint='https://script.google.com/macros/s/TEST_DEPLOYMENT/exec',id='f'.repeat(32),conf={protectedScriptEndpoint:endpoint};
 assert.throws(()=>apiBase({protectedScriptEndpoint:'https://evil.example/macros/s/TEST/exec'}));
 const response=x=>new Response(JSON.stringify(x),{headers:{'content-type':'application/json'}});
@@ -45,3 +45,41 @@ for(const file of ['index.html','tr/index.html','en/index.html']){
  assert.doesNotMatch(html,/source has not been configured|bağlantısı henüz yapılandırılmadı/i);
 }
 console.log('PASS: concurrent opening page, deep-link clamp, failure closed, three initial loading states');
+
+// Combined response must bind the raster bundle to exactly the requested CV
+// row. An old endpoint can use legacy protected paths; malformed data cannot.
+{
+ const on={...conf,documentOpenEnabled:true};
+ const row={kind:'cv',id,personId:'kemal',language:'tr',displayName:'Test',title:'Test',description:''};
+ const cat={schemaVersion:3,cvs:[row],certificates:[]};
+ const pages=Array.from({length:3},(_,i)=>({n:i+1,mime:'image/webp',data:btoa('RIFF1234WEBP'+(i+1))}));
+ const result={ok:true,mode:'bundle',catalog:cat,id,manifest:{pages:3,width:1000,height:1400},pages};
+ let urls=[];globalThis.fetch=async url=>{urls.push(url);return response(result)};
+ assert.equal(await loadOpenDocument(conf,'kemal','tr'),null);assert.equal(urls.length,0);
+ await assert.rejects(()=>loadOpenDocument(on,'../bad','tr'),{message:'Invalid route'});assert.equal(urls.length,0);
+ const ready=await loadOpenDocument(on,'kemal','tr');
+ const q=new URL(urls[0]).searchParams;assert.deepEqual(Object.fromEntries(q),{op:'open',personId:'kemal',lang:'tr'});
+ assert.equal(ready.row.id,id);assert.equal(ready.catalog.base,endpoint);assert.equal(ready.packed.blobs.length,3);
+ for(let i=0;i<3;i++)assert.equal(await ready.packed.blobs[i].text(),'RIFF1234WEBP'+(i+1));
+ const missing={ok:true,mode:'not-found',catalog:cat};
+ globalThis.fetch=async()=>response(missing);
+ const notFound=await loadOpenDocument(on,'kemal','en');assert.equal(notFound.row,null);assert.equal(notFound.packed,null);assert.equal(notFound.catalog.cvs.length,1);
+ await assert.rejects(()=>loadOpenDocument(on,'kemal','tr'),{message:'Invalid missing document response'});
+ globalThis.fetch=async()=>response({ok:true,mode:'individual',catalog:cat,id,manifest:result.manifest});
+ assert.equal((await loadOpenDocument(on,'kemal','tr')).mode,'individual');
+ globalThis.fetch=async()=>response({ok:false,error:'unavailable'});
+ assert.equal(await loadOpenDocument(on,'kemal','tr'),null);
+ for(const invalid of [
+  {...result,id:'c'.repeat(32)}, {...result,catalog:{...cat,cvs:[row,{...row,id:'c'.repeat(32)}]}},
+  {...result,catalog:{...cat,cvs:[{...row,link:'private'}]}},
+  {...result,catalog:{...cat,folder:'private'}}, {...result,fileId:'private'},
+  {...result,manifest:{...result.manifest,folder:'private'}},
+  {...result,pages:[...pages].reverse()}, {...result,pages:pages.map(p=>({...p,mime:'application/pdf'}))},
+  {...result,pages:pages.map(p=>({...p,url:'private'}))}, {...result,mode:'individual'},
+  {...result,mode:'not-found'}, {...result,mode:'unknown'}
+ ]){
+  urls=[];globalThis.fetch=async url=>{urls.push(url);return response(invalid)};
+  await assert.rejects(()=>loadOpenDocument(on,'kemal','tr'));assert.equal(urls.length,1);
+ }
+}
+console.log('PASS: combined route opt-in, one request, exact bytes, unknown/duplicate route, unsupported/size fallback, malformed source and private metadata fail closed');

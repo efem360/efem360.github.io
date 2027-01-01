@@ -1,4 +1,5 @@
 {
   "protectedScriptEndpoint": "https://script.google.com/macros/s/AKfycbxYR7u8lIzJbnZ7ZwZAgrsc2ZJFT5HlCl4-fFTaGtMKY2IQsXHlp2sU1RD1MErM72DK/exec",
-  "documentBundleEnabled": true
+  "documentBundleEnabled": true,
+  "documentOpenEnabled": false
 }

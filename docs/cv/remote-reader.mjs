@@ -1,5 +1,5 @@
-import {safePerson,safeLang,loadCatalog,routeFor,shareURL,DEFAULT_PERSON} from "./catalog-client.mjs?v=bundle7";
-import {loadDocumentSession} from "./session-pages.mjs?v=bundle7";
+import {safePerson,safeLang,loadCatalog,loadOpenDocument,routeFor,shareURL,DEFAULT_PERSON} from "./catalog-client.mjs?v=open8";
+import {loadDocumentSession} from "./session-pages.mjs?v=open8";
 const $=id=>document.getElementById(id),generic=document.body.dataset.route==="generic",params=new URLSearchParams(location.search);
 const requestedPerson=generic?(params.has("person")?safePerson(params.get("person")):DEFAULT_PERSON):DEFAULT_PERSON;
 const requestedLang=generic?(params.has("lang")?safeLang(params.get("lang")):"tr"):safeLang(document.body.dataset.lang)||"tr";
@@ -26,13 +26,16 @@ function selectors(rows,current,target){target.replaceChildren();const people=ne
  let provider;
  try{
   const config=await fetch(new URL("sources.json",base),{cache:"no-store",credentials:"omit"});if(!config.ok)throw Error("Config unavailable");
-  const configData=await config.json();const catalog=await loadCatalog(configData);labelUI();const row=catalog.cvs.find(x=>x.personId===requestedPerson&&x.language===requestedLang);
+  const configData=await config.json();
+  const opened=requestedPerson&&requestedLang?await loadOpenDocument(configData,requestedPerson,requestedLang):null;
+  const catalog=opened?.catalog||await loadCatalog(configData);labelUI();
+  const row=opened?opened.row:catalog.cvs.find(x=>x.personId===requestedPerson&&x.language===requestedLang);
   if(!row){showState(catalog.cvs.length?messages.choose:messages.pending);if(catalog.cvs.length){const box=document.createElement("div");box.className="source-selectors";$("source-state").append(box);selectors(catalog.cvs,null,box)}return}
   const nav=document.querySelector(".reader-links nav");selectors(catalog.cvs,row,nav);document.title=row.title+" | "+row.displayName;document.querySelector("h1").textContent=row.title;window.cvShareURL=page=>shareURL(row.personId,row.language,page,!generic);
   const deep=location.hash.match(/^#page=([1-9][0-9]*)$/),requestedPage=deep?Number(deep[1]):1;
   // Fetch every validated page before exposing the book. All blob URLs are in
   // session memory, not persistent browser storage or public Drive links.
-  const [sessionResult,...assets]=await Promise.allSettled([loadDocumentSession(catalog.base,row.id,requestedPage,{bundleEnabled:configData.documentBundleEnabled===true,onProgress:(done,total)=>{const progress=$("cv-progress"),count=$("cv-progress-count");progress.max=total;progress.value=done;count.textContent=String(done).padStart(2,"0")+" / "+String(total).padStart(2,"0");$("source-message").textContent=messages.load+" "+done+" / "+total}}),script("vendor/page-flip.2.0.7.min.js"),script("vendor/qrcode.js")]);
+  const [sessionResult,...assets]=await Promise.allSettled([loadDocumentSession(catalog.base,row.id,requestedPage,{preparedBundle:opened?.packed||null,bundleEnabled:opened?.mode!=="individual"&&configData.documentBundleEnabled===true,onProgress:(done,total)=>{const progress=$("cv-progress"),count=$("cv-progress-count");progress.max=total;progress.value=done;count.textContent=String(done).padStart(2,"0")+" / "+String(total).padStart(2,"0");$("source-message").textContent=messages.load+" "+done+" / "+total}}),script("vendor/page-flip.2.0.7.min.js"),script("vendor/qrcode.js")]);
   if(sessionResult.status!=="fulfilled")throw sessionResult.reason;
   provider=sessionResult.value;
   const failedAsset=assets.find(result=>result.status==="rejected");if(failedAsset)throw failedAsset.reason;

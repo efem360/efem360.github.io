@@ -75,3 +75,44 @@ console.log('PASS: bundle exact bytes/order, no source metadata, bounded fallbac
  sandbox.commitBadges({github:[{...badge,title:'Pull Shark · x3',tier:'x3',earnedDate:'2027-01-01'}]});assert.equal(saved.github[0].earnedDate,'2027-01-01');
 }
 console.log('PASS: verified badge dates retain only same-tier history; invalid and stale-tier dates rejected');
+
+// Combined route opening uses the public active catalogue and exact same raster
+// path, with a single active-source recheck just before publishing the bytes.
+{
+ const id='c'.repeat(32),version='b'.repeat(24),folder='private-render-folder';
+ const source={id,version,kind:'cv',personId:'kemal',language:'tr',title:'Test CV',displayName:'Test name',description:'https://drive.google.com/private-reference',link:{file:'private-source-file'},f:{secret:'no-raw-object'}};
+ const another={...source,id:'d'.repeat(32),personId:'other',language:'en',title:'Other CV'};
+ const certificate={id:'e'.repeat(32),version,kind:'document',title:'Certificate',description:'Test',link:{file:'another-private-file'}};
+ const ready={folder,version,pages:3,width:1000,height:1400};
+ const raster=n=>Buffer.from('RIFF1234WEBP'+n);
+ let catalogueReads=0,rechecks=0,pageReads=0,active=[source,another,certificate],sourceActive=true,changedReady=false,oversize=false,badPage=false,badFolder=false;
+ sandbox.listActive=()=>{catalogueReads++;return active};
+ sandbox.activeSource=(requested,ver)=>{rechecks++;if(requested!==id||ver!==version||!sourceActive)throw Error('inactive');return source};
+ sandbox.manifest=()=>ready;
+ sandbox.readReady=()=>changedReady?{...ready,folder:'changed-folder'}:ready;
+ sandbox.checkedFolder=()=>({getName:()=>badFolder?'pv-'+'9'.repeat(32)+'-'+version+'-'+'a'.repeat(24):'pv-'+id+'-'+version+'-'+'a'.repeat(24)});
+ sandbox.singleFile=(_,name)=>{const n=Number(name.match(/page-(\d+)\.webp/)[1]),bytes=badPage?Buffer.from('%PDF-1.7'):raster(n);return {getMimeType:()=> 'image/webp',getSize:()=>oversize?4*1024*1024:bytes.length,getBlob:()=>{pageReads++;return {getBytes:()=>[...bytes]}}}};
+ sandbox.Utilities.base64Encode=bytes=>Buffer.from(bytes).toString('base64');
+ const open=(personId='kemal',lang='tr')=>sandbox.doGet({parameter:{op:'open',personId,lang}});
+ const result=open();
+ assert.equal(result.ok,true);assert.equal(result.mode,'bundle');assert.equal(result.id,id);
+ assert.equal(catalogueReads,1);assert.equal(rechecks,1);assert.equal(pageReads,3);
+ assert.equal(result.catalog.schemaVersion,3);assert.equal(result.catalog.cvs.length,2);assert.equal(result.catalog.certificates.length,1);
+ assert.equal(result.catalog.cvs[0].description,'[link]');
+ for(let i=0;i<result.pages.length;i++)assert(Buffer.from(result.pages[i].data,'base64').equals(raster(i+1)));
+ const serialized=JSON.stringify(result);
+ for(const secret of [folder,'private-source-file','another-private-file','no-raw-object','drive.google.com','"f":','"version":','"link":'])assert(!serialized.includes(secret));
+ pageReads=0;const absent=open('kemal','en');assert.equal(absent.mode,'not-found');assert(!('pages' in absent));assert(!('id' in absent));assert.equal(pageReads,0);
+ const before=catalogueReads;
+ for(const args of [['../../','tr'],['kemal','x'],['KEMAL','tr'],['kemal','tr/../en'],['', 'tr']])assert.equal(open(...args).ok,false);
+ assert.equal(catalogueReads,before);assert.equal(pageReads,0);
+ active=[source,{...source,id:'f'.repeat(32)}];assert.equal(open().ok,false);assert.equal(pageReads,0);
+ active=[source,another,certificate];
+ oversize=true;const large=open();assert.equal(large.mode,'individual');assert(!('pages' in large));assert.equal(pageReads,0);oversize=false;
+ sourceActive=false;assert.equal(open().ok,false);sourceActive=true;
+ changedReady=true;assert.equal(open().ok,false);changedReady=false;
+ badFolder=true;assert.equal(open().ok,false);badFolder=false;
+ badPage=true;assert.equal(open().ok,false);badPage=false;
+ active=Array.from({length:501},(_,i)=>({...source,personId:'person'+i}));assert.equal(open('person1','tr').ok,false);
+}
+console.log('PASS: one-request exact bundled bytes, sanitized complete catalogue, strict route/no-match/duplicate handling, limits and final source/render recheck');
