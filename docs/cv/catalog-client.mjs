@@ -61,6 +61,17 @@ export async function loadPage(base,id,n){
  if(h.length<12||h.length>12*1024*1024||String.fromCharCode(...h.slice(0,4))!=="RIFF"||String.fromCharCode(...h.slice(8,12))!=="WEBP")throw Error("Unexpected content");
  return new Blob([h],{type:"image/webp"});
 }
+// Load the first requested page and its independently protected manifest together.
+// Other page numbers must still be clamped against the manifest before requesting.
+export async function loadOpeningPage(base,id,requestedPage=1){
+ const requested=Number.isSafeInteger(requestedPage)&&requestedPage>0?requestedPage:1;
+ if(requested===1){
+  const [manifest,page]=await Promise.all([loadManifest(base,id),loadPage(base,id,1)]);
+  return {manifest,page,index:0};
+ }
+ const manifest=await loadManifest(base,id),index=Math.min(manifest.pages,requested)-1;
+ return {manifest,page:await loadPage(base,id,index+1),index};
+}
 export async function loadBadges(config){return getJSON(endpoint(apiBase(config),"badges"))}
 export function genericRoute(person,lang){const p=safePerson(person),l=safeLang(lang);if(!p||!l)throw Error("Invalid route");return "/cv/?person="+encodeURIComponent(p)+"&lang="+encodeURIComponent(l)}
 export function routeFor(person,lang,legacy=false){const p=safePerson(person),l=safeLang(lang);return legacy&&p===DEFAULT_PERSON&&["tr","en"].includes(l)?"/cv/"+l+"/":genericRoute(p,l)}
