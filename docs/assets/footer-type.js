@@ -2,74 +2,87 @@
   'use strict';
   const root = document.querySelector('.footer-typing');
   if (!root) return;
-  const accessible = root.querySelector('.footer-quote-sr');
   const visible = root.querySelector('.footer-quote-visible');
-  if (!accessible || !visible) return;
-  const [opening, word, closing] = visible.children;
-  if (!opening || !word || !closing) return;
-  const quote = accessible.textContent;
+  const word = visible?.querySelector('.footer-quote-string');
+  const accessible = root.querySelector('.footer-quote-sr');
+  if (!accessible || !visible || !word || !word.firstChild || word.firstChild.nodeType !== 3) return;
   const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
-  let observer, timer, started = false;
-  const render = text => {
-    const hasOpening = text.startsWith('"');
-    const hasClosing = text.length > 1 && text === quote;
-    opening.textContent = hasOpening ? '"' : '';
-    word.textContent = text.slice(hasOpening ? 1 : 0, hasClosing ? -1 : undefined);
-    closing.textContent = hasClosing ? '"' : '';
-  };
+  const glyphs = '01{}[]<>/+-=*#%:;|ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+  let observer, timer, overlay, started = false;
   const finish = () => {
     clearTimeout(timer);
-    if (observer) observer.disconnect();
-    render(quote);
-    root.classList.remove('is-typing');
+    observer?.disconnect();
+    overlay?.remove();
+    root.classList.remove('is-scrambling');
+    window.removeEventListener('resize', finish);
     started = true;
   };
   const start = () => {
     if (started) return;
     if (motion.matches) { finish(); return; }
     started = true;
-    if (observer) observer.disconnect();
-    let letters;
-    try { letters = Array.from(new Intl.Segmenter(document.documentElement.lang || undefined, {granularity:'grapheme'}).segment(quote), item => item.segment); }
-    catch { letters = Array.from(quote); }
-    const candidates = letters.map((letter,index)=>({letter,index})).filter(item=>/\p{L}/u.test(item.letter));
-    const typo = candidates[Math.floor(candidates.length*.43)];
-    const wrong = typo && candidates.find(item=>item.letter!==typo.letter);
-    let index=0,corrected=false,pass=0;
-    root.classList.add('is-typing');
-    render('');
-    const erase = () => {
-      if (motion.matches) { finish(); return; }
-      index--;
-      render(letters.slice(0,index).join(''));
-      if(index>0)timer=setTimeout(erase,46);
-      else { pass=1;timer=setTimeout(next,280); }
-    };
-    const next = () => {
-      if (motion.matches) { finish(); return; }
-      if(index>=letters.length){
-        timer=setTimeout(pass===0?erase:finish,pass===0?1900:650);
-        return;
+    observer?.disconnect();
+    const source = word.firstChild;
+    const original = source.textContent;
+    let segments;
+    try {
+      segments = Array.from(new Intl.Segmenter(document.documentElement.lang || undefined, {granularity:'grapheme'}).segment(original));
+    } catch {
+      let i = 0;
+      segments = Array.from(original, segment => {
+        const item = {segment, index:i}; i += segment.length; return item;
+      });
+    }
+    const origin = root.getBoundingClientRect();
+    if (!origin.width || !origin.height) return;
+    overlay = document.createElement('span');
+    overlay.className = 'footer-scramble-layer';
+    overlay.setAttribute('aria-hidden','true');
+    const cells = [], range = document.createRange();
+    for (const {segment,index} of segments) {
+      if (/^\s+$/u.test(segment)) continue;
+      const changing = /[\p{L}\p{N}]/u.test(segment);
+      range.setStart(source,index);
+      range.setEnd(source,index+segment.length);
+      const rect = range.getBoundingClientRect();
+      if (!rect.width || !rect.height) continue;
+      // Real grapheme rectangles keep the same positions in every script,
+      // including wrapped or RTL text. The original text never changes size.
+      const cell = document.createElement('span');
+      cell.className = 'footer-scramble-glyph';
+      cell.style.left = (rect.left-origin.left)+'px';
+      cell.style.top = (rect.top-origin.top)+'px';
+      cell.style.width = rect.width+'px';
+      cell.style.height = rect.height+'px';
+      cell.style.lineHeight = rect.height+'px';
+      cell.textContent = segment;
+      overlay.append(cell);
+      if (changing) cells.push(cell);
+    }
+    if (!cells.length) return;
+    visible.append(overlay);
+    window.addEventListener('resize', finish, {once:true});
+    root.classList.add('is-scrambling');
+    let frame = 0;
+    const scramble = () => {
+      if (motion.matches || frame >= 8) { finish(); return; }
+      // Every animated slot changes on the same frame; there is no sweep,
+      // typewriter prefix, moving caret, or partial final text.
+      for (const cell of cells) {
+        const old = cell.textContent;
+        let next = glyphs[Math.floor(Math.random()*glyphs.length)];
+        if (next === old) next = glyphs[(glyphs.indexOf(next)+1)%glyphs.length];
+        cell.textContent = next;
       }
-      if(!corrected&&wrong&&index===typo.index){
-        render(letters.slice(0,index).join('')+wrong.letter);
-        timer=setTimeout(()=>{
-          render(letters.slice(0,index).join(''));
-          corrected=true;
-          timer=setTimeout(next,220);
-        },390);
-        return;
-      }
-      index++;
-      render(letters.slice(0,index).join(''));
-      timer=setTimeout(next,65+((index*17)%45));
+      frame++;
+      timer = setTimeout(scramble,85);
     };
-    timer=setTimeout(next,150);
+    scramble();
   };
-  if(motion.matches){finish();return;}
-  if(motion.addEventListener)motion.addEventListener('change',event=>{if(event.matches)finish();});
-  if('IntersectionObserver' in window){
-    observer=new IntersectionObserver(items=>{if(items.some(item=>item.isIntersecting))start();},{threshold:.2});
+  if (motion.matches) { finish(); return; }
+  if (motion.addEventListener) motion.addEventListener('change', event => { if (event.matches) finish(); });
+  if ('IntersectionObserver' in window) {
+    observer = new IntersectionObserver(items => { if (items.some(item=>item.isIntersecting)) start(); }, {threshold:.2});
     observer.observe(root);
-  }else start();
+  } else start();
 })();
