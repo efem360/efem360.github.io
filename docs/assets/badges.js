@@ -133,7 +133,7 @@ async function previewBlob(record,n=1){
  return loadPage(record.base,record.id,n);
 }
 const make=(tag,cls,txt)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(txt)e.textContent=txt;return e};
-const css=make("link");css.rel="stylesheet";css.href="/assets/badges.css?v=20270101doccategories1";document.head.append(css);
+const css=make("link");css.rel="stylesheet";css.href="/assets/badges.css?v=20270101docorbit1";document.head.append(css);
 const panel=make("section","verified-badges");panel.hidden=true;panel.setAttribute("aria-labelledby","verified-badges-title");const top=make("div","verified-badges-top");const title=make("h3","verified-badges-title",locale[0]);title.id="verified-badges-title";top.append(title);
 const controls=make("div","verified-badges-tabs");controls.setAttribute("role","group");controls.setAttribute("aria-label",locale[0]);const select=make("select","verified-badges-select");select.setAttribute("aria-label",locale[0]);const mobileFilter=make("div","verified-badges-mobile-filter");const mobileIcon=make("img","verified-filter-icon");mobileIcon.alt="";mobileIcon.width=14;mobileIcon.height=14;mobileIcon.hidden=true;mobileFilter.append(mobileIcon,select);top.append(controls,mobileFilter);
 const platforms={google:"Google Developer",github:"GitHub",documents:locale[2]};const brand={google:"/assets/badges/google-brand.png",github:"/assets/badges/github-brand.svg",documents:"/assets/badges/document-icon.svg"};const filters=[["all",locale[1]],["google","Google Developer"],["github","GitHub"],["documents",locale[2]]];const row=make("div","verified-badges-row");row.setAttribute("aria-live","polite");panel.append(top,row);
@@ -141,14 +141,30 @@ const platforms={google:"Google Developer",github:"GitHub",documents:locale[2]};
 const documentSeenKey="portfolio.documents.seen.v1";
 const documentSeen=new Set();
 try{const stored=JSON.parse(localStorage.getItem(documentSeenKey)||"[]");if(Array.isArray(stored))for(const id of stored.slice(-500))if(typeof id==="string"&&/^[a-f0-9]{32}$/.test(id))documentSeen.add(id)}catch{}
+// A published institutional logo code defines a group; generic document icons
+// are not institutions and never combine unrelated documents.
+const ORBIT_PAGE_SIZE=6;
+function groupDocuments(records){
+ const groups=[],byCode=new Map();
+ for(const doc of records){
+  const code=doc.icon?.src&&doc.institution&&/^[1-9][0-9]{0,5}$/.test(doc.icon.code)?doc.icon.code:null;
+  if(!code){groups.push({code:null,docs:[doc]});continue}
+  let group=byCode.get(code);if(!group){group={code,docs:[]};byCode.set(code,group);groups.push(group)}
+  group.docs.push(doc);
+ }
+ return groups;
+}
+function groupSeen(docs){return docs.length>0&&docs.every(doc=>documentSeen.has(doc.id))}
+function orbitPage(docs,page){const total=Math.max(1,Math.ceil(docs.length/ORBIT_PAGE_SIZE)),index=Math.max(0,Math.min(total-1,page));return {index,total,docs:docs.slice(index*ORBIT_PAGE_SIZE,(index+1)*ORBIT_PAGE_SIZE)}}
+function nextOrbitPage(docs,page){return page+1<Math.ceil(docs.length/ORBIT_PAGE_SIZE)?page+1:null}
 function markDocumentSeen(record,button){
  if(record.platform!=="documents"||!record.remote||!/^[a-f0-9]{32}$/.test(record.id))return;
- documentSeen.add(record.id);button.dataset.seen="true";
+ documentSeen.add(record.id);button.dataset.seen="true";if(typeof orbitOpen!=="undefined"&&orbitOpen)syncOrbitSeen();
  try{localStorage.setItem(documentSeenKey,JSON.stringify([...documentSeen].slice(-500)))}catch{}
 }
-let active="all",opened=null,closeTimer=null;const mouse=matchMedia("(hover:hover) and (pointer:fine)");
+let active="all",opened=null,orbitOpen=null,closeTimer=null;const mouse=matchMedia("(hover:hover) and (pointer:fine)");
 function close(){clearTimeout(closeTimer);if(opened){if(opened.objectURL)URL.revokeObjectURL(opened.objectURL);opened.el.remove();opened.button.setAttribute("aria-expanded","false");opened.button.removeAttribute("aria-describedby");opened=null;}}
-function position(){if(!opened)return;const pop=opened.el,a=opened.button.getBoundingClientRect(),r=pop.getBoundingClientRect(),space=innerWidth-8-a.right;pop.classList.remove("left","below","above");let px=space>=r.width+10?a.right+10:a.left-r.width-10,py=a.top+(a.height-r.height)/2;if(px<8){px=Math.max(8,Math.min(innerWidth-r.width-8,a.left+(a.width-r.width)/2));if(a.bottom+r.height+10<=innerHeight-8){py=a.bottom+10;pop.classList.add("below")}else{py=a.top-r.height-10;pop.classList.add("above")}}else if(px<a.left)pop.classList.add("left");py=Math.max(8,Math.min(innerHeight-r.height-8,py));pop.style.left=px+"px";pop.style.top=py+"px";}
+function position(){if(!opened)return;const pop=opened.el,a=(orbitOpen&&orbitOpen.el.contains(opened.button)?orbitOpen.el:opened.button).getBoundingClientRect(),r=pop.getBoundingClientRect(),space=innerWidth-8-a.right;pop.classList.remove("left","below","above");let px=space>=r.width+10?a.right+10:a.left-r.width-10,py=a.top+(a.height-r.height)/2;if(px<8){px=Math.max(8,Math.min(innerWidth-r.width-8,a.left+(a.width-r.width)/2));if(a.bottom+r.height+10<=innerHeight-8){py=a.bottom+10;pop.classList.add("below")}else{py=a.top-r.height-10;pop.classList.add("above")}}else if(px<a.left)pop.classList.add("left");py=Math.max(8,Math.min(innerHeight-r.height-8,py));pop.style.left=px+"px";pop.style.top=py+"px";}
 function open(button,record,sticky=false){
  clearTimeout(closeTimer);if(opened?.button===button){if(sticky)opened.sticky=true;return}
  close();const pop=make("div","verified-badge-popover "+record.platform+(record.remote||record.preview?" verified-doc-popover":""));
@@ -205,16 +221,85 @@ function deferClose(){clearTimeout(closeTimer);closeTimer=setTimeout(()=>{if(ope
 const documentIcons={technical:"/assets/badges/document-technical.svg",participation:"/assets/badges/document-participation.svg",certificate:"/assets/badges/document-certificate.svg",honor:"/assets/badges/document-honor.svg",other:"/assets/badges/document-participation.svg"};
 const generalIcons={"other-1":"participation","other-2":"technical","other-3":"certificate"};
 function documentVisual(doc){const category=generalIcons[doc.icon?.code]||doc.category||"other";return {category,image:doc.icon?.src||documentIcons[category]||documentIcons.other,institution:!!doc.icon?.src,institutionName:doc.institution||""}}
-function activate(record){const b=make("button","verified-badge "+record.platform);if(record.platform==="documents"){b.dataset.category=Object.hasOwn(documentIcons,record.category)?record.category:"other";b.dataset.seen=documentSeen.has(record.id)?"true":"false";if(record.institution)b.classList.add("institution-logo")}b.type="button";const label=(platforms[record.platform]||"")+" · "+record.title+(record.institutionName?" · "+record.institutionName:"");b.setAttribute("aria-label",label);b.title=label;b.setAttribute("aria-expanded","false");b.setAttribute("aria-haspopup","dialog");if(record.image){const i=make("img");i.src=record.image;if(record.institution)i.addEventListener("error",()=>{b.classList.remove("institution-logo");i.src=documentIcons[record.category]||documentIcons.other},{once:true});i.referrerPolicy="no-referrer";i.alt="";i.width=40;i.height=40;b.append(i);const mark=badgeMark(record);if(mark){const count=make("span","verified-badge-mark",mark);count.setAttribute("aria-hidden","true");b.append(count)}}else b.textContent="▤";b.addEventListener("pointerenter",()=>{if(mouse.matches)open(b,record)});b.addEventListener("pointerleave",deferClose);b.addEventListener("focus",()=>{if(mouse.matches)open(b,record)});b.addEventListener("blur",deferClose);b.addEventListener("click",()=>{if(opened?.button===b&&opened.sticky)close();else open(b,record,true)});return b}
-function render(){close();row.replaceChildren();for(const platform of ["google","github"]){if(active!=="all"&&active!==platform)continue;const records=sourceBadges[platform]??fixedRecords.filter(b=>b.platform===platform);for(const record of records)row.append(activate(record))}
-if(active==="documents")for(const doc of documents)row.append(activate({platform:"documents",title:doc.title,id:doc.id,base:doc.base,description:doc.description,remote:true,...documentVisual(doc)}));if(active==="documents"&&!documents.length){
+function activate(record){const b=make("button","verified-badge "+record.platform);const multi=record.groupDocs?.length>1;if(record.platform==="documents"){b.dataset.category=Object.hasOwn(documentIcons,record.category)?record.category:"other";b.dataset.seen=(multi?groupSeen(record.groupDocs):documentSeen.has(record.id))?"true":"false";if(record.institution)b.classList.add("institution-logo")}b.type="button";const label=(platforms[record.platform]||"")+" · "+record.title+(record.institutionName?" · "+record.institutionName:"");b.setAttribute("aria-label",label);b.title=label;b.setAttribute("aria-expanded","false");b.setAttribute("aria-haspopup","dialog");if(record.image){const i=make("img");i.src=record.image;if(record.institution)i.addEventListener("error",()=>{b.classList.remove("institution-logo");i.src=documentIcons[record.category]||documentIcons.other},{once:true});i.referrerPolicy="no-referrer";i.alt="";i.width=40;i.height=40;b.append(i);const mark=record.groupDocs?.length?"x"+record.groupDocs.length:badgeMark(record);if(mark){const count=make("span","verified-badge-mark",mark);count.setAttribute("aria-hidden","true");b.append(count)}}else b.textContent="▤";if(multi){b.classList.add("document-group-trigger");b.addEventListener("click",()=>toggleOrbit(b,record));return b}b.addEventListener("pointerenter",()=>{if(mouse.matches)open(b,record)});b.addEventListener("pointerleave",deferClose);b.addEventListener("focus",()=>{if(mouse.matches)open(b,record)});b.addEventListener("blur",deferClose);b.addEventListener("click",()=>{if(opened?.button===b&&opened.sticky)close();else open(b,record,true)});return b}
+function syncOrbitSeen(){
+ if(!orbitOpen)return;
+ const seen=groupSeen(orbitOpen.record.groupDocs)?"true":"false";
+ orbitOpen.button.dataset.seen=seen;orbitOpen.center.dataset.seen=seen;
+}
+function dismissOrbit(restoreFocus=false){
+ if(!orbitOpen)return;
+ const state=orbitOpen;orbitOpen=null;
+ if(opened&&state.el.contains(opened.button))close();
+ state.el.remove();state.button.setAttribute("aria-expanded","false");state.button.removeAttribute("aria-controls");
+ if(restoreFocus&&state.button.isConnected)state.button.focus({preventScroll:true});
+}
+function positionOrbit(){
+ if(!orbitOpen)return;
+ const a=orbitOpen.button.getBoundingClientRect(),r=orbitOpen.el.getBoundingClientRect();
+ // Fixed overlay sits over the real trigger if space allows. Clamp at viewport
+ // edges and close when its trigger leaves the visible horizontal badge row.
+ const bounds=row.getBoundingClientRect();
+ if(a.right<Math.max(0,bounds.left)||a.left>Math.min(innerWidth,bounds.right)||a.bottom<0||a.top>innerHeight){dismissOrbit();return}
+ orbitOpen.el.style.left=Math.max(4,Math.min(innerWidth-r.width-4,a.left+a.width/2-r.width/2))+"px";
+ orbitOpen.el.style.top=Math.max(4,Math.min(innerHeight-r.height-4,a.top+a.height/2-r.height/2))+"px";
+}
+function documentRecord(doc,small=false){
+ const visual=documentVisual(doc);
+ // Every electron uses its own category icon rather than repeating the
+ // institution logo; the existing full preview opens from this button.
+ if(small){visual.image=documentIcons[visual.category]||documentIcons.other;visual.institution=false}
+ return {platform:"documents",title:doc.title,id:doc.id,base:doc.base,description:doc.description,remote:true,...visual};
+}
+function paintOrbit(state,pageIndex){
+ close();state.nodes.replaceChildren();
+ const page=orbitPage(state.record.groupDocs,pageIndex);state.page=page.index;
+ const slotOrder=[0,1,2,3,4,5];
+ for(const [i,doc] of page.docs.entries()){
+  const record=documentRecord(doc,true),b=activate(record),angle=(slotOrder[i]*60-90)*Math.PI/180;
+  b.classList.add("document-orbit-node");b.style.left=(92+54*Math.cos(angle))+"px";b.style.top=(80+54*Math.sin(angle))+"px";
+  const num=page.index*ORBIT_PAGE_SIZE+i+1;
+  b.setAttribute("aria-label",num+" / "+state.record.groupDocs.length+" · "+doc.title);
+  state.nodes.append(b);
+ }
+ state.status.hidden=page.total===1;state.status.textContent=(page.index+1)+"/"+page.total;state.center.setAttribute("aria-label",state.record.title+" · "+(page.total>1?(page.index+1)+"/"+page.total+" · ":"")+(lang==="tr"?(page.index+1<page.total?"Sonraki belgeler":"Atom menüsünü kapat"):(page.index+1<page.total?"Next documents":"Close document menu")));
+ syncOrbitSeen();
+}
+function advanceOrbit(state){const next=nextOrbitPage(state.record.groupDocs,state.page);if(next===null){dismissOrbit(true);return}paintOrbit(state,next);state.center.focus({preventScroll:true})}
+function toggleOrbit(button,record){
+ if(orbitOpen?.button===button){advanceOrbit(orbitOpen);return}
+ dismissOrbit();close();
+ const el=make("div","document-orbit");el.id="document-orbit-menu";el.setAttribute("role","dialog");el.setAttribute("aria-label",record.title+" · "+record.groupDocs.length);
+ const svg=document.createElementNS("http://www.w3.org/2000/svg","svg");svg.setAttribute("viewBox","0 0 184 160");svg.setAttribute("aria-hidden","true");svg.classList.add("document-orbit-lines");
+ for(const deg of [30,90,150]){
+  const path=document.createElementNS("http://www.w3.org/2000/svg","ellipse");path.setAttribute("cx","92");path.setAttribute("cy","80");path.setAttribute("rx","54");path.setAttribute("ry","19");path.setAttribute("transform","rotate("+deg+" 92 80)");svg.append(path);
+ }
+ const center=button.cloneNode(true);center.classList.add("document-orbit-center");center.classList.remove("document-group-trigger");center.removeAttribute("aria-controls");center.setAttribute("aria-expanded","true");
+ const nodes=make("div","document-orbit-nodes"),status=make("span","document-orbit-page");status.setAttribute("aria-live","polite");center.append(status);
+ el.append(svg,center,nodes);document.body.append(el);
+ orbitOpen={el,button,record,center,nodes,status,page:0};
+ const state=orbitOpen;button.setAttribute("aria-expanded","true");button.setAttribute("aria-controls",el.id);
+ center.onclick=()=>advanceOrbit(state);
+ paintOrbit(state,0);positionOrbit();if(orbitOpen===state)center.focus({preventScroll:true});
+}
+function render(){dismissOrbit();close();row.replaceChildren();for(const platform of ["google","github"]){if(active!=="all"&&active!==platform)continue;const records=sourceBadges[platform]??fixedRecords.filter(b=>b.platform===platform);for(const record of records)row.append(activate(record))}
+if(active==="documents")for(const group of groupDocuments(documents)){
+ const doc=group.docs[0],record=documentRecord(doc);
+ if(group.code){record.groupDocs=group.docs;if(group.docs.length>1){record.title=doc.institution;record.institutionName="";}}
+ row.append(activate(record));
+}if(active==="documents"&&!documents.length){
  if(!docLoaded&&!docError){
   const dots=make("div","verified-doc-list-loading");dots.setAttribute("role","status");dots.setAttribute("aria-label",lang==="tr"?"Belgeler yükleniyor…":lang==="en"?"Loading documents…":locale[2]+"…");
   for(let i=0;i<3;i++){const dot=make("span");dot.setAttribute("aria-hidden","true");dots.append(dot)}row.append(dots);
  }else row.append(make("p","verified-badges-empty",docError?previewError:locale[3]));
 }for(const b of controls.children)b.setAttribute("aria-pressed",String(b.dataset.filter===active));select.value=active;mobileFilter.dataset.filter=active;mobileIcon.hidden=!brand[active];if(brand[active])mobileIcon.src=brand[active];}
 for(const [key,label] of filters){const b=make("button","verified-badges-tab "+key);b.type="button";b.dataset.filter=key;if(brand[key]){const i=make("img","verified-filter-icon");i.src=brand[key];i.alt="";i.width=13;i.height=13;b.append(i)}b.append(make("span","",label));b.onclick=()=>{active=key;render();if(active==="documents")refreshDocuments();else refreshBadges()};controls.append(b);const o=make("option","",label);o.value=key;select.append(o)}select.onchange=()=>{active=select.value;render();if(active==="documents")refreshDocuments();else refreshBadges()};
-document.addEventListener("keydown",e=>{if(e.key==="Escape"&&opened){e.preventDefault();close()}});document.addEventListener("pointerdown",e=>{if(opened&&!opened.el.contains(e.target)&&!opened.button.contains(e.target))close()});window.addEventListener("resize",close);window.addEventListener("scroll",()=>{if(opened)position()},{passive:true,capture:true});row.addEventListener("scroll",()=>{if(opened)position()},{passive:true});
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&(opened||orbitOpen)){e.preventDefault();if(opened)close();else dismissOrbit(true)}});
+document.addEventListener("pointerdown",e=>{
+ if(orbitOpen&&!orbitOpen.el.contains(e.target)&&!orbitOpen.button.contains(e.target)&&!opened?.el.contains(e.target))dismissOrbit();
+ if(opened&&!opened.el.contains(e.target)&&!opened.button.contains(e.target))close();
+});window.addEventListener("resize",()=>{dismissOrbit();close()});
+window.addEventListener("scroll",()=>{if(orbitOpen)positionOrbit();if(opened)position()},{passive:true,capture:true});row.addEventListener("scroll",()=>{if(orbitOpen)positionOrbit();if(opened)position()},{passive:true});
 host.append(panel);render();refreshBadges();document.addEventListener("visibilitychange",()=>{if(!document.hidden){if(active==="documents")refreshDocuments();else refreshBadges()}});css.addEventListener("load",()=>{panel.hidden=false},{once:true});css.addEventListener("error",()=>{panel.hidden=false},{once:true});
 })();
 
