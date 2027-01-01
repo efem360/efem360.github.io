@@ -173,3 +173,15 @@
 .project-statistics .project-stat-row:is(.chrome,.firefox,.edge,.opera,.greasy) h4>a::before{
   content:"";display:block;width:16px;height:16px;flex:0 0 16px;background:var(--brand-logo) center/contain no-repeat;
 }
+/* Every statistics row occupies the same width, with consistent metric columns. */
+.project-statistics .project-stat-row{width:100%;max-width:100%;min-width:0;align-self:stretch;justify-self:stretch}
+.project-statistics .project-stat-row:not(.github):not(.project-stat-headless){
+  grid-template-columns:minmax(0,1fr) minmax(0,1.75fr)
+}
+.project-statistics .project-stat-row>dl,.project-statistics .project-stat-row>.stat-unavailable{width:100%;min-width:0;justify-self:stretch}
+.project-statistics .project-stat-row>.stat-unavailable{text-align:start}
+@media(max-width:760px){
+  .project-statistics .project-stat-row:not(.github):not(.project-stat-headless){
+    grid-template-columns:minmax(0,1fr) minmax(0,1.35fr)
+  }
+}
