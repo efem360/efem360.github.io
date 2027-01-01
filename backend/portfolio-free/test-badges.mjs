@@ -6,10 +6,12 @@ const helper=source.slice(source.indexOf('function badgeMark('),source.indexOf('
 const mark=vm.runInNewContext(helper+';badgeMark');
 assert.equal(mark({platform:'github',title:'Pull Shark · x2'}),'x2');
 assert.equal(mark({platform:'github',title:'Pull Shark · x2',tier:'x3'}),'x3');
+assert.equal(mark({platform:'github',title:'Pull Shark · x4'}),'x4');
 assert.equal(mark({platform:'github',title:'Quickdraw'}),'');
 assert.equal(mark({platform:'google',title:'Google Cloud & NVIDIA community member'}),'1');
 assert.equal(mark({platform:'google',title:'Gemini Agent Ready',counter:1}),'1');
 assert.equal(mark({platform:'google',title:'Gemini Agent Ready',counter:4}),'4');
+assert.equal(mark({platform:'google',title:'Gemini Agent Ready · x1',counter:2}),'2');
 assert.equal(mark({platform:'google',title:"Attendee I/O '23"}),'');
 assert.equal(mark({platform:'google',title:'Other · x5'}),'5');
 console.log('PASS: source tier, explicit counter, two single-instance community badges, no extra counters elsewhere');
