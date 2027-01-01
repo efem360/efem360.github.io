@@ -1,0 +1,9 @@
+# CV documents belong at the separately authorized external source, never in Pages Git.
+*.pdf
+*.PDF
+*.webp
+*.png
+*.jpg
+*.jpeg
+*/pages/
+*/qr/
