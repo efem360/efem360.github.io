@@ -1,9 +1,9 @@
 {
-  "checked_at": "2027-01-01T05:16:05Z",
+  "checked_at": "2027-01-01T05:18:39Z",
   "metrics": {
-    "gmh_firefox": null,
-    "gmh_edge": null,
     "gmh_chrome": null,
+    "gmh_edge": null,
+    "gmh_firefox": null,
     "greasy": {
       "scripts": 50,
       "installs": 8,
@@ -55,17 +55,17 @@
     "opera": null
   },
   "source_checked_at": {
-    "greasy": "2027-01-01T05:16:05Z",
-    "firefox": "2027-01-01T05:16:05Z",
-    "edge": "2027-01-01T05:16:05Z",
-    "chrome": "2027-01-01T05:16:05Z",
-    "ytmh": "2027-01-01T05:16:05Z",
-    "userscripts": "2027-01-01T05:16:05Z",
-    "gmh": "2027-01-01T05:16:05Z",
-    "userscripts_releases": "2027-01-01T05:16:05Z",
-    "gmh_releases": "2027-01-01T05:16:05Z",
-    "analytics": "2027-01-01T05:16:05Z",
-    "bio": "2027-01-01T05:16:05Z"
+    "greasy": "2027-01-01T05:18:39Z",
+    "firefox": "2027-01-01T05:18:39Z",
+    "edge": "2027-01-01T05:18:39Z",
+    "chrome": "2027-01-01T05:18:39Z",
+    "ytmh": "2027-01-01T05:18:39Z",
+    "userscripts": "2027-01-01T05:18:39Z",
+    "gmh": "2027-01-01T05:18:39Z",
+    "userscripts_releases": "2027-01-01T05:18:39Z",
+    "gmh_releases": "2027-01-01T05:18:39Z",
+    "analytics": "2027-01-01T05:18:39Z",
+    "bio": "2027-01-01T05:18:39Z"
   },
   "stale_sources": [],
   "successful_sources": [
