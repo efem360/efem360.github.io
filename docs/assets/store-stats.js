@@ -79,6 +79,15 @@
     const time=document.querySelector('#store-stats-time');
     if(time){time.dateTime=stamp.toISOString();time.textContent=stamp.toISOString().slice(0,16).replace('T',' ')}
     const formatter=new Intl.NumberFormat(document.documentElement.lang||'en');
+    // Distribution uses the exact same verified Greasy Fork script total as the stats card.
+    const greasySubtitle=document.querySelector('#distribution .store.greasy small');
+    const projectLabel=document.querySelector('label[for="collab-project"]')?.textContent.trim();
+    const scripts=snapshot.metrics.greasy?.scripts;
+    if(greasySubtitle&&projectLabel){
+      const known=Number.isSafeInteger(scripts)&&scripts>=0;
+      greasySubtitle.textContent=projectLabel+' · '+(known?formatter.format(scripts):'—');
+      if(known)greasySubtitle.removeAttribute('title');else greasySubtitle.title=unavailable;
+    }
     const stale=new Set(Array.isArray(snapshot.stale_sources)?snapshot.stale_sources:[]);
     for(const article of scoped('.store-stat')){
       const sources=new Set([...article.querySelectorAll('[data-stat]')].map(field=>field.dataset.stat.split('.')[0]));
