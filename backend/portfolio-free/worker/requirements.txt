@@ -1,5 +1,5 @@
-httpx>=0.28,<0.29
-pypdfium2>=4.30,<5
-Pillow>=11,<13
-lxml>=5,<7
-playwright>=1.49,<2
+httpx==0.28.1
+pypdfium2==5.13.0
+Pillow==13.0.0
+lxml==6.1.1
+playwright==1.62.0

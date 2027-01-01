@@ -109,14 +109,17 @@ function dispatch(reason){
  const lock=LockService.getScriptLock();if(!lock.tryLock(500))return;
  try{
   const props=P(),repo=props.getProperty('PORTFOLIO_WORKER_REPO'),token=props.getProperty('PORTFOLIO_ACTIONS_TOKEN');
-  // Only the intended private worker; no arbitrary destination.
-  if(repo!=='efem360/portfolio-render-worker'||!token)return;
+  // Only the original public portfolio repository; never dispatch a paid private runner.
+  if(repo!=='efem360/efem360.github.io'||!token)return;
   const now=Date.now(),day=new Date(now).toISOString().slice(0,10);
   let s;try{s=JSON.parse(props.getProperty('DISPATCH_STATE')||'{}')}catch(_){s={}}
   if(s.day!==day)s={day,render:0,badges:0,last:0};
   if(now-(s.last||0)<60000||reason==='badges'&&s.badges>=8||reason==='render'&&s.render>=30)return;
   s.last=now;s[reason]=(s[reason]||0)+1;props.setProperty('DISPATCH_STATE',JSON.stringify(s));
-  const response=UrlFetchApp.fetch('https://api.github.com/repos/'+repo+'/actions/workflows/render.yml/dispatches',{method:'post',headers:{Authorization:'Bearer '+token,Accept:'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'},contentType:'application/json',payload:JSON.stringify({ref:'main'}),muteHttpExceptions:true,followRedirects:false});
+  const repository=UrlFetchApp.fetch('https://api.github.com/repos/'+repo,{headers:{Authorization:'Bearer '+token,Accept:'application/vnd.github+json'},muteHttpExceptions:true,followRedirects:false});
+  if(repository.getResponseCode()!==200)return;const meta=JSON.parse(repository.getContentText());
+  if(meta.full_name!==repo||meta.private!==false||meta.visibility!=='public'||meta.default_branch!=='main')return;
+  const response=UrlFetchApp.fetch('https://api.github.com/repos/'+repo+'/actions/workflows/portfolio-render.yml/dispatches',{method:'post',headers:{Authorization:'Bearer '+token,Accept:'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'},contentType:'application/json',payload:JSON.stringify({ref:'main'}),muteHttpExceptions:true,followRedirects:false});
   if(![200,204].includes(response.getResponseCode()))console.warn('Worker dispatch unavailable: '+response.getResponseCode());
  }catch(_){console.warn('Worker dispatch failed')}finally{lock.releaseLock()}
 }
