@@ -3,12 +3,65 @@ export const DEFAULT_PERSON="kemal";
 export function safePerson(value){let s=String(value??"").trim().toLowerCase();return /^[a-z0-9][a-z0-9-]{0,39}$/.test(s)?s:null}
 export function safeLang(value){let s=String(value??"").trim().toLowerCase();if(s==="kh")s="km";return /^[a-z]{2,3}(?:-[a-z0-9]{2,8}){0,2}$/.test(s)?s:null}
 const safeText=(v,max=160)=>typeof v==="string"&&v.trim()&&v.trim().length<=max?v.trim():null;
-const safeKey=v=>typeof v==="string"&&/^[A-Za-z0-9_-]{20,150}$/.test(v)?v:null;
-export function httpsURL(value){if(value===null||value==="")return null;if(typeof value!=="string"||value.length>3000)throw new Error("Invalid URL");const u=new URL(value);if(u.protocol!=="https:"||u.username||u.password||u.hash)throw new Error("Only approved HTTPS media URLs");return u.href;}
-export function mediaURL(value,key){const src=httpsURL(value);if(!src)return null;const u=new URL(src),m=u.hostname==="drive.google.com"?u.pathname.match(/^\/file\/d\/([A-Za-z0-9_-]+)\/(?:view|preview)\/?$/):null;if(!m)return src;const k=safeKey(key);if(!k)throw new Error("Drive viewer URL needs an approved public-data API key");const target=new URL("https://www.googleapis.com/drive/v3/files/"+encodeURIComponent(m[1]));target.searchParams.set("alt","media");target.searchParams.set("key",k);return target.href;}
-export function normalizeCatalogue(cat,config={}){if(!cat||cat.error||![1,2].includes(cat.schemaVersion)||!Array.isArray(cat.cvs)||cat.cvs.length>100||!Array.isArray(cat.certificates)||cat.certificates.length>100)throw Error("Invalid catalogue");const cvs=[],certificates=[],seen=new Set();for(const x of cat.cvs){const person=cat.schemaVersion===1?DEFAULT_PERSON:safePerson(x?.personId),language=safeLang(x?.language),displayName=cat.schemaVersion===1?"Kemal Kalender":safeText(x?.displayName,90),title=safeText(x?.title);if(!person||!language||!displayName||!title)continue;if(x.mediaKind&&x.mediaKind!=="pdf")continue;let url;try{url=httpsURL(x.mediaUrl||x.url)}catch{continue}if(!url)continue;const k=person+"|"+language;if(seen.has(k))throw Error("Duplicate active person/language");seen.add(k);cvs.push({personId:person,displayName,language,title,url})}if(cat.schemaVersion===2)for(const x of cat.certificates){const title=safeText(x?.title),kind=x?.mediaKind;if(!title||!["image","pdf"].includes(kind))continue;let previewUrl;try{previewUrl=httpsURL(x.previewUrl)}catch{continue}if(previewUrl)certificates.push({title,previewUrl,mediaKind:kind})}return{cvs,certificates,key:safeKey(cat.drivePublicApiKey)||safeKey(config.drivePublicApiKey)}}
-export async function loadCatalog(config){if(config.catalogEndpoint){const endpoint=httpsURL(config.catalogEndpoint);const r=await fetch(endpoint,{credentials:"omit",cache:"no-store",redirect:"follow"});if(!r.ok)throw Error("Catalogue unavailable");const raw=await r.text();if(raw.length>262144)throw Error("Catalogue too large");return normalizeCatalogue(JSON.parse(raw),config)}
- const cvs=[];for(const lang of ["tr","en"]){const url=httpsURL(config[lang]??null);if(url)cvs.push({personId:DEFAULT_PERSON,displayName:"Kemal Kalender",language:lang,title:lang==="tr"?"Özgeçmiş":"Curriculum Vitae",url})}return{cvs,certificates:[],key:safeKey(config.drivePublicApiKey)}}
+const safeId=v=>typeof v==="string"&&/^[a-f0-9]{32}$/.test(v)?v:null;
+export function apiBase(config){
+ const value=config?.protectedScriptEndpoint;
+ if(typeof value!=="string"||!/^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/.test(value))throw Error("Protected API not configured");
+ return value;
+}
+export function normalizeCatalogue(cat){
+ if(!cat||cat.schemaVersion!==3||!Array.isArray(cat.cvs)||cat.cvs.length>500||!Array.isArray(cat.certificates)||cat.certificates.length>500)throw Error("Invalid protected catalogue");
+ const cvs=[],certificates=[],seen=new Set();
+ const rejectRaw=x=>["url","mediaUrl","previewUrl","drivePublicApiKey","fileId","mediaKind"].some(k=>k in (x||{}));
+ for(const x of cat.cvs){
+  if(!x||rejectRaw(x)||x.kind!=="cv")throw Error("Unsafe CV catalogue");
+  const id=safeId(x.id),personId=safePerson(x.personId),language=safeLang(x.language),displayName=safeText(x.displayName,90),title=safeText(x.title);
+  if(!id||!personId||!language||!displayName||!title)continue;
+  const key=personId+"|"+language;if(seen.has(key)||seen.has(id))throw Error("Duplicate CV");
+  seen.add(key);seen.add(id);cvs.push({id,personId,language,displayName,title,description:safeText(x.description,1000)||""});
+ }
+ for(const x of cat.certificates){
+  if(!x||rejectRaw(x)||x.kind!=="document")throw Error("Unsafe document catalogue");
+  const id=safeId(x.id),title=safeText(x.title);
+  if(!id||!title||seen.has(id))continue;
+  seen.add(id);certificates.push({id,title,description:safeText(x.description,1000)||""});
+ }
+ return {cvs,certificates};
+}
+function endpoint(base,op,args={}){
+ const u=new URL(apiBase({protectedScriptEndpoint:base}));
+ u.searchParams.set("op",op);
+ for(const [k,v] of Object.entries(args))u.searchParams.set(k,String(v));
+ return u.href;
+}
+async function getJSON(url,max=512000){
+ const r=await fetch(url,{credentials:"omit",cache:"no-store",redirect:"follow",referrerPolicy:"no-referrer"});
+ if(r.url){const u=new URL(r.url);if(u.protocol!=="https:"||!["script.google.com","script.googleusercontent.com"].includes(u.hostname))throw Error("Unexpected API redirect")}
+ if(!r.ok||!/^application\/json(?:;|$)/i.test(r.headers.get("content-type")||""))throw Error("Protected API unavailable");
+ const raw=await r.text();if(raw.length>max)throw Error("Response too large");
+ const data=JSON.parse(raw);if(data?.ok!==true)throw Error("Protected API unavailable");return data;
+}
+export async function loadCatalog(config){
+ const base=apiBase(config);const cat=normalizeCatalogue(await getJSON(endpoint(base,"catalog"),2000000));return {...cat,base};
+}
+export function pageURL(base,id,n){
+ if(!safeId(id)||!Number.isInteger(n)||n<1||n>1000)throw Error("Invalid protected page");
+ return endpoint(base,"page",{id,n});
+}
+export async function loadManifest(base,id){
+ if(!safeId(id))throw Error("Invalid source");
+ const m=await getJSON(endpoint(base,"manifest",{id}),4000);
+ if(!Number.isInteger(m.pages)||m.pages<1||m.pages>1000||!Number.isInteger(m.width)||!Number.isInteger(m.height)||m.width<1||m.height<1||m.width*m.height>12500000)throw Error("Invalid dimensions");
+ return {pages:m.pages,width:m.width,height:m.height};
+}
+export async function loadPage(base,id,n){
+ const r=await getJSON(pageURL(base,id,n),17*1024*1024);
+ if(r.mime!=="image/webp"||typeof r.data!=="string"||r.data.length>16*1024*1024)throw Error("Invalid raster page");
+ const raw=atob(r.data),h=Uint8Array.from(raw,c=>c.charCodeAt(0));
+ if(h.length<12||h.length>12*1024*1024||String.fromCharCode(...h.slice(0,4))!=="RIFF"||String.fromCharCode(...h.slice(8,12))!=="WEBP")throw Error("Unexpected content");
+ return new Blob([h],{type:"image/webp"});
+}
+export async function loadBadges(config){return getJSON(endpoint(apiBase(config),"badges"))}
 export function genericRoute(person,lang){const p=safePerson(person),l=safeLang(lang);if(!p||!l)throw Error("Invalid route");return "/cv/?person="+encodeURIComponent(p)+"&lang="+encodeURIComponent(l)}
 export function routeFor(person,lang,legacy=false){const p=safePerson(person),l=safeLang(lang);return legacy&&p===DEFAULT_PERSON&&["tr","en"].includes(l)?"/cv/"+l+"/":genericRoute(p,l)}
 export function shareURL(person,lang,page,legacy=false){return BASE+routeFor(person,lang,legacy)+"#page="+Math.max(1,Number(page)||1)}
