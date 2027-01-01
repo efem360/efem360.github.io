@@ -1,11 +1,11 @@
 {
-  "checked_at": "2027-01-01T08:57:21Z",
+  "checked_at": "2027-01-01T12:47:47Z",
   "metrics": {
     "gmh_firefox": null,
     "greasy": {
       "scripts": 50,
-      "installs": 9,
-      "daily_installs": 1
+      "installs": 10,
+      "daily_installs": 2
     },
     "firefox": {
       "daily_users": 2,
@@ -34,7 +34,7 @@
       "forks": 0
     },
     "ytmh_traffic": {
-      "views": 255
+      "views": 379
     },
     "userscripts_releases": {
       "releases": 0,
@@ -48,7 +48,7 @@
       "release_asset_downloads": 3
     },
     "gmh_traffic": {
-      "views": 0
+      "views": 52
     },
     "speech": {
       "stars": 2,
@@ -59,7 +59,7 @@
       "release_asset_downloads": 0
     },
     "speech_traffic": {
-      "views": 6
+      "views": 14
     },
     "gmh_edge": {
       "active_installs": 0,
@@ -69,7 +69,7 @@
       "downloads": 1
     },
     "analytics": {
-      "visitors": 6
+      "visitors": 7
     },
     "bio": {
       "visitors": 26
@@ -77,25 +77,25 @@
     "opera": null
   },
   "source_checked_at": {
-    "greasy": "2027-01-01T08:57:21Z",
-    "firefox": "2027-01-01T08:57:21Z",
-    "edge": "2027-01-01T08:57:21Z",
-    "chrome": "2027-01-01T08:57:21Z",
-    "ytmh": "2027-01-01T08:57:21Z",
-    "userscripts": "2027-01-01T08:57:21Z",
-    "gmh": "2027-01-01T08:57:21Z",
-    "ytmh_traffic": "2027-01-01T08:57:21Z",
-    "userscripts_releases": "2027-01-01T08:57:21Z",
-    "userscripts_traffic": "2027-01-01T08:57:21Z",
-    "gmh_releases": "2027-01-01T08:57:21Z",
-    "gmh_traffic": "2027-01-01T08:57:21Z",
-    "speech": "2027-01-01T08:57:21Z",
-    "speech_releases": "2027-01-01T08:57:21Z",
-    "speech_traffic": "2027-01-01T08:57:21Z",
-    "gmh_edge": "2027-01-01T08:57:21Z",
-    "gmh_chrome": "2027-01-01T08:57:21Z",
-    "analytics": "2027-01-01T08:57:21Z",
-    "bio": "2027-01-01T08:57:21Z"
+    "greasy": "2027-01-01T12:47:47Z",
+    "firefox": "2027-01-01T12:47:47Z",
+    "edge": "2027-01-01T12:47:47Z",
+    "chrome": "2027-01-01T12:47:47Z",
+    "ytmh": "2027-01-01T12:47:47Z",
+    "userscripts": "2027-01-01T12:47:47Z",
+    "gmh": "2027-01-01T12:47:47Z",
+    "ytmh_traffic": "2027-01-01T12:47:47Z",
+    "userscripts_releases": "2027-01-01T12:47:47Z",
+    "userscripts_traffic": "2027-01-01T12:47:47Z",
+    "gmh_releases": "2027-01-01T12:47:47Z",
+    "gmh_traffic": "2027-01-01T12:47:47Z",
+    "speech": "2027-01-01T12:47:47Z",
+    "speech_releases": "2027-01-01T12:47:47Z",
+    "speech_traffic": "2027-01-01T12:47:47Z",
+    "gmh_edge": "2027-01-01T12:47:47Z",
+    "gmh_chrome": "2027-01-01T12:47:47Z",
+    "analytics": "2027-01-01T12:47:47Z",
+    "bio": "2027-01-01T12:47:47Z"
   },
   "stale_sources": [],
   "successful_sources": [
