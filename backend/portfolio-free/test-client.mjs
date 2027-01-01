@@ -36,6 +36,11 @@ globalThis.fetch=async url=>response(new URL(url).searchParams.get('op')==='mani
 await assert.rejects(()=>loadOpeningPage(endpoint,id,1));
 globalThis.fetch=async url=>response(new URL(url).searchParams.get('op')==='manifest'?manifest:{ok:false});
 await assert.rejects(()=>loadOpeningPage(endpoint,id,1));
+// A valid raster must not bypass invalid manifest dimensions.
+globalThis.fetch=async url=>response(new URL(url).searchParams.get('op')==='manifest'?{...manifest,pages:0}:image);
+await assert.rejects(()=>loadOpeningPage(endpoint,id,1),{message:'Invalid dimensions'});
+globalThis.fetch=async url=>response(new URL(url).searchParams.get('op')==='manifest'?{...manifest,width:0}:image);
+await assert.rejects(()=>loadOpeningPage(endpoint,id,1),{message:'Invalid dimensions'});
 for(const file of ['index.html','tr/index.html','en/index.html']){
  const html=readFileSync(new URL('../../docs/cv/'+file,import.meta.url),'utf8');
  assert.match(html,/id="source-state" class="source-state" data-state="loading"/);
