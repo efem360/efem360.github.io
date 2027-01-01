@@ -1,45 +1,17 @@
-const $=id=>document.getElementById(id);
-const lang=document.body.dataset.lang==="tr"?"tr":"en";
-const messages=lang==="tr"?{
- pending:"PDF bağlantısı henüz yapılandırılmadı.",load:"Belge yükleniyor…",fail:"PDF açılamadı. Doğrudan PDF bağlantısının herkese erişilebilir ve CORS izinli olması gerekir.",page:"Bu sayfa şu anda görüntülenemiyor."
-}:{pending:"The PDF source has not been configured yet.",load:"Loading the document…",fail:"Unable to open the PDF. A publicly accessible, CORS-enabled direct PDF URL is required.",page:"This page could not be rendered."};
+import {safePerson,safeLang,loadCatalog,mediaURL,routeFor,shareURL,DEFAULT_PERSON} from "./catalog-client.mjs";
+import {openPdf} from "./pdf-core.mjs";
+const $=id=>document.getElementById(id),generic=document.body.dataset.route==="generic",params=new URLSearchParams(location.search);
+const requestedPerson=generic?(params.has("person")?safePerson(params.get("person")):DEFAULT_PERSON):DEFAULT_PERSON;
+const requestedLang=generic?(params.has("lang")?safeLang(params.get("lang")):"tr"):safeLang(document.body.dataset.lang)||"tr";
+const lang=requestedLang==="tr"?"tr":"en";document.documentElement.lang=lang;
+const messages=lang==="tr"?{pending:"PDF bağlantısı henüz yapılandırılmadı.",load:"Belge yükleniyor…",fail:"PDF açılamadı. Onaylı doğrudan PDF veya erişilebilir medya bağlantısı gerekiyor.",page:"Bu sayfa şu anda görüntülenemiyor.",person:"Kişi",language:"Dil",choose:"Etkin bir özgeçmiş seçin."}:{pending:"The PDF source has not been configured yet.",load:"Loading the document…",fail:"Unable to open the PDF. An approved direct PDF or accessible media URL is required.",page:"This page could not be rendered.",person:"Person",language:"Language",choose:"Select an active résumé."};
 const base=new URL(".",import.meta.url);
-const vendor=new URL("vendor/",base);
 const showState=message=>{$("source-message").textContent=message;$("source-state").hidden=false;document.querySelector(".reader").hidden=true;};
 function script(path){return new Promise((resolve,reject)=>{const s=document.createElement("script");s.src=new URL(path,base).href;s.onload=resolve;s.onerror=reject;document.head.append(s)})}
-function directURL(value){if(value===null||value==="")return null;if(typeof value!=="string")throw new TypeError("Invalid configured source");const u=new URL(value);if(u.protocol!=="https:"||u.username||u.password||u.hash)throw new TypeError("Only direct HTTPS PDF URLs, without username/password/hash, are supported");return u.href;}
-function mediaURL(value,key){
- const src=directURL(value);if(!src)return null;
- const u=new URL(src),m=u.hostname==="drive.google.com"?u.pathname.match(/^\/file\/d\/([A-Za-z0-9_-]+)\/(?:view|preview)\/?$/):null;
- if(!m)return src;if(typeof key!=="string"||!/^[A-Za-z0-9_-]{20,150}$/.test(key))throw Error("Drive viewer link requires approved restricted public Drive API key");
- const target=new URL("https://www.googleapis.com/drive/v3/files/"+encodeURIComponent(m[1]));target.searchParams.set("alt","media");target.searchParams.set("key",key);return target.href;
-}
-async function configuredSource(config){
- if(config.catalogEndpoint){
-  const endpoint=directURL(config.catalogEndpoint);const r=await fetch(endpoint,{credentials:"omit",cache:"no-store",redirect:"follow"});
-  if(!r.ok)throw Error("Catalogue unavailable");const raw=await r.text();if(raw.length>131072)throw Error("Catalogue too large");const cat=JSON.parse(raw);
-  if(cat.schemaVersion!==1||!Array.isArray(cat.cvs)||cat.cvs.length>2)throw Error("Invalid catalogue");
-  const rows=cat.cvs.filter(x=>x&&x.language===lang);if(rows.length!==1)throw Error("Active source missing or duplicated");
-  const row=rows[0];if(row.mediaKind&&row.mediaKind!=="pdf")throw Error("Unsupported media source");
-  return mediaURL(row.mediaUrl||row.url,config.drivePublicApiKey);
- }
- return mediaURL(config[lang]??null,config.drivePublicApiKey);
-}
-function decode(s){return Uint8Array.from(atob(s),c=>c.charCodeAt(0))}
-const maps=new Map();
-class LocalBinaryDataFactory{
- constructor({standardFontDataUrl,wasmUrl}){this.standardFontDataUrl=standardFontDataUrl;this.wasmUrl=wasmUrl}
- async fetch({kind,filename}){
-  if(typeof filename!=="string"||!/^[A-Za-z0-9_.-]+$/.test(filename)||filename.includes(".."))throw new Error("Invalid local runtime asset");
-  if(kind==="cMapUrl"){
-   const k=[...filename].reduce((a,c)=>a+c.charCodeAt(0),0)%4;
-   if(!maps.has(k))maps.set(k,fetch(new URL("cmaps-"+k+".json",vendor),{credentials:"omit"}).then(r=>{if(!r.ok)throw Error("CMap unavailable");return r.json()}));
-   const data=(await maps.get(k))[filename];if(!data)throw Error("CMap unavailable");return decode(data);
-  }
-  const dir=kind==="standardFontDataUrl"?this.standardFontDataUrl:kind==="wasmUrl"?this.wasmUrl:null;
-  if(!dir)throw new Error("Unknown local runtime asset");
-  const r=await fetch(new URL(filename,dir),{credentials:"omit"});if(!r.ok)throw Error("Runtime asset unavailable");return new Uint8Array(await r.arrayBuffer());
- }
+function labelUI(){if(!generic)return;const labels=lang==="tr"?{prev:"Önceki sayfa",next:"Sonraki sayfa",minus:"Uzaklaştır",plus:"Yakınlaştır",view:"Yüksek çözünürlüklü okuma",full:"Tam ekran",qr:"QR kodu","turn-left":"Önceki sayfaya dön","turn-right":"Sayfayı çevir"}:{prev:"Previous page",next:"Next page",minus:"Zoom out",plus:"Zoom in",view:"High-resolution reading",full:"Full screen",qr:"QR code","turn-left":"Turn back","turn-right":"Turn page"};for(const [id,v] of Object.entries(labels)){const el=$(id);if(el){el.setAttribute("aria-label",v);el.title=v}}document.body.dataset.pageLabel=lang==="tr"?"Sayfa":"Page";document.body.dataset.read=labels.view;document.body.dataset.flip=lang==="tr"?"Kitap görünümü":"Book view";$("jump").setAttribute("aria-label",document.body.dataset.pageLabel);}
+function selectors(rows,current,target){target.replaceChildren();const people=new Map();for(const r of rows)if(!people.has(r.personId))people.set(r.personId,r.displayName);const mk=(label,options,value,change)=>{const el=document.createElement("select");el.className="catalog-select";el.setAttribute("aria-label",label);for(const [v,t] of options){const o=document.createElement("option");o.value=v;o.textContent=t;el.append(o)}el.value=value;el.onchange=()=>change(el.value);return el};const person=current?.personId||requestedPerson||[...people][0]?.[0];
+ if(people.size>1||!current){target.append(mk(messages.person,[...people],people.has(person)?person:[...people][0]?.[0],p=>{const found=rows.find(x=>x.personId===p&&x.language===requestedLang)||rows.find(x=>x.personId===p);if(found)location.href=routeFor(found.personId,found.language,false)}))}
+ const same=rows.filter(x=>x.personId===person);if(same.length){const opts=same.map(x=>[x.language,x.language.toUpperCase()]);target.append(mk(messages.language,opts,current?.language||requestedLang,l=>{location.href=routeFor(person,l,!generic)}));}
 }
 function note(){let n=$("render-message");if(!n){n=document.createElement("p");n.id="render-message";n.setAttribute("role","status");n.className="render-message";document.querySelector(".stage").append(n)}n.textContent=messages.page;setTimeout(()=>n.remove(),4000);}
 function makeProvider(pdf,width,height){
@@ -64,17 +36,18 @@ function makeProvider(pdf,width,height){
  function prune(keep){
   const set=new Set(keep);for(const [i,url] of cached){if(!set.has(i)){for(const el of document.querySelectorAll(".paper img[data-page]"))if(Number(el.dataset.page)===i+1&&el.getAttribute("src")===url)el.removeAttribute("src");URL.revokeObjectURL(url);cached.delete(i)}}
  }
- addEventListener("pagehide",()=>{for(const url of cached.values())URL.revokeObjectURL(url);cached.clear();pdf.destroy().catch(()=>{})},{once:true});
+ addEventListener("pagehide",()=>{for(const url of cached.values())URL.revokeObjectURL(url);cached.clear();pdf.loadingTask.destroy().catch(()=>{})},{once:true});
  return {ensure,prune};
 }
 (async()=>{
  try{
   const config=await fetch(new URL("sources.json",base),{cache:"no-store",credentials:"omit"});if(!config.ok)throw Error("Config unavailable");
-  const value=await configuredSource(await config.json());if(!value){showState(messages.pending);return}
+  const catalog=await loadCatalog(await config.json());labelUI();const row=catalog.cvs.find(x=>x.personId===requestedPerson&&x.language===requestedLang);
+  if(!row){showState(catalog.cvs.length?messages.choose:messages.pending);if(catalog.cvs.length){const box=document.createElement("div");box.className="source-selectors";$("source-state").append(box);selectors(catalog.cvs,null,box)}return}
+  const value=mediaURL(row.url,catalog.key);if(!value){showState(messages.pending);return}
+  const nav=document.querySelector(".reader-links nav");selectors(catalog.cvs,row,nav);document.title=row.title+" | "+row.displayName;document.querySelector("h1").textContent=row.title;window.cvShareURL=page=>shareURL(row.personId,row.language,page,!generic);
   showState(messages.load);
-  const pdfjs=await import(new URL("pdf.min.mjs",vendor));pdfjs.GlobalWorkerOptions.workerSrc=new URL("pdf.worker.min.mjs",vendor).href;
-  const task=pdfjs.getDocument({url:value,withCredentials:false,cMapUrl:vendor.href,cMapPacked:true,standardFontDataUrl:new URL("standard_fonts/",vendor).href,wasmUrl:new URL("wasm/",vendor).href,iccUrl:new URL("iccs/",vendor).href,BinaryDataFactory:LocalBinaryDataFactory,useWorkerFetch:false,disableWorkerRendering:true,enableXfa:false,useSystemFonts:true});
-  const pdf=await task.promise;if(!Number.isInteger(pdf.numPages)||pdf.numPages<1||pdf.numPages>1000)throw Error("Unsupported page count");
+  const pdf=await openPdf(value);if(!Number.isInteger(pdf.numPages)||pdf.numPages<1||pdf.numPages>1000)throw Error("Unsupported page count");
   const page=await pdf.getPage(1),unit=page.getViewport({scale:1}),s=Math.min(300/72,Math.sqrt(12000000/(unit.width*unit.height))),width=Math.max(1,Math.ceil(unit.width*s)),height=Math.max(1,Math.ceil(unit.height*s));page.cleanup();
   const provider=makeProvider(pdf,width,height);window.cvPageProvider=provider;
   const book=$("book"),label=document.body.dataset.pageLabel,title=document.querySelector("h1").textContent;
