@@ -1,9 +1,9 @@
 {
-  "checked_at": "2027-01-01T05:18:39Z",
+  "checked_at": "2027-01-01T05:26:20Z",
   "metrics": {
-    "gmh_chrome": null,
-    "gmh_edge": null,
     "gmh_firefox": null,
+    "gmh_edge": null,
+    "gmh_chrome": null,
     "greasy": {
       "scripts": 50,
       "installs": 8,
@@ -46,13 +46,6 @@
       "release_asset_downloads": 3
     },
     "gmh_traffic": null,
-    "analytics": {
-      "visitors": 6
-    },
-    "bio": {
-      "visitors": 26
-    },
-    "opera": null,
     "speech": {
       "stars": 2,
       "forks": 0
@@ -61,22 +54,29 @@
       "releases": 0,
       "release_asset_downloads": 0
     },
-    "speech_traffic": null
+    "speech_traffic": null,
+    "analytics": {
+      "visitors": 6
+    },
+    "bio": {
+      "visitors": 26
+    },
+    "opera": null
   },
   "source_checked_at": {
-    "greasy": "2027-01-01T05:18:39Z",
-    "firefox": "2027-01-01T05:18:39Z",
-    "edge": "2027-01-01T05:18:39Z",
-    "chrome": "2027-01-01T05:18:39Z",
-    "ytmh": "2027-01-01T05:18:39Z",
-    "userscripts": "2027-01-01T05:18:39Z",
-    "gmh": "2027-01-01T05:18:39Z",
-    "userscripts_releases": "2027-01-01T05:18:39Z",
-    "gmh_releases": "2027-01-01T05:18:39Z",
-    "analytics": "2027-01-01T05:18:39Z",
-    "bio": "2027-01-01T05:18:39Z",
-    "speech": "2027-01-01T05:22:14Z",
-    "speech_releases": "2027-01-01T05:22:14Z"
+    "greasy": "2027-01-01T05:26:20Z",
+    "firefox": "2027-01-01T05:26:20Z",
+    "edge": "2027-01-01T05:26:20Z",
+    "chrome": "2027-01-01T05:26:20Z",
+    "ytmh": "2027-01-01T05:26:20Z",
+    "userscripts": "2027-01-01T05:26:20Z",
+    "gmh": "2027-01-01T05:26:20Z",
+    "userscripts_releases": "2027-01-01T05:26:20Z",
+    "gmh_releases": "2027-01-01T05:26:20Z",
+    "speech": "2027-01-01T05:26:20Z",
+    "speech_releases": "2027-01-01T05:26:20Z",
+    "analytics": "2027-01-01T05:26:20Z",
+    "bio": "2027-01-01T05:26:20Z"
   },
   "stale_sources": [],
   "successful_sources": [
@@ -89,9 +89,9 @@
     "gmh",
     "userscripts_releases",
     "gmh_releases",
-    "analytics",
-    "bio",
     "speech",
-    "speech_releases"
+    "speech_releases",
+    "analytics",
+    "bio"
   ]
 }
