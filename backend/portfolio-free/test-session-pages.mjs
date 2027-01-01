@@ -28,3 +28,29 @@ await assert.rejects(()=>loadDocumentSession(base,id));
 globalThis.fetch=async url=>json(new URL(url).searchParams.get('op')==='manifest'?manifest:image);
 await assert.rejects(()=>loadDocumentSession(base,id,1,{maxBytes:20}),{message:'Document too large'});
 console.log('PASS: all 7 pages before open, bounded 4 concurrent fetches, stable session URLs after pruning, no refetch, close release, deep-link clamp, failure and memory bounds');
+
+// Enabled only after the Apps Script deployment supports the new operation.
+{
+ const pages=Array.from({length:7},(_,i)=>({n:i+1,mime:'image/webp',data:btoa('RIFF1234WEBP'+(i+1))}));
+ const bundle={ok:true,mode:'bundle',manifest,pages};
+ let calls=[];
+ globalThis.fetch=async url=>{const op=new URL(url).searchParams.get('op');calls.push(op);return json(bundle)};
+ const packed=await loadDocumentSession(base,id,99,{bundleEnabled:true});
+ assert.deepEqual(calls,['bundle']);assert.equal(packed.index,6);
+ const urls=await Promise.all(pages.map((_,i)=>packed.ensure(i)));
+ for(let i=0;i<7;i++)assert.equal(await resolveObjectURL(urls[i]).text(),'RIFF1234WEBP'+(i+1));
+ packed.prune([6]);assert.equal(await packed.ensure(0),urls[0]);packed.close();
+ for(const url of urls)assert.equal(resolveObjectURL(url),undefined);
+ await assert.rejects(()=>loadDocumentSession(base,id,1,{bundleEnabled:true,maxBytes:20}),{message:'Document too large'});
+ for(const refused of [{ok:true,mode:'individual',manifest},{ok:false,error:'unavailable'}]){
+  calls=[];globalThis.fetch=async url=>{const op=new URL(url).searchParams.get('op');calls.push(op);return json(op==='bundle'?refused:op==='manifest'?manifest:image)};
+  const session=await loadDocumentSession(base,id,1,{bundleEnabled:true});
+  assert.equal(calls[0],'bundle');assert.equal(calls.filter(op=>op==='page').length,7);session.close();
+ }
+ for(const invalid of [{...bundle,pages:[...pages].reverse()},{...bundle,pages:pages.slice(0,6)},{...bundle,pages:pages.map(p=>({...p,mime:'application/pdf'}))}]){
+  calls=[];globalThis.fetch=async url=>{calls.push(new URL(url).searchParams.get('op'));return json(invalid)};
+  await assert.rejects(()=>loadDocumentSession(base,id,1,{bundleEnabled:true}));
+  assert.deepEqual(calls,['bundle']); // malformed bundle is rejected, not silently accepted
+ }
+}
+console.log('PASS: optional single-request bundle exact raster bytes, stable navigation, cleanup, fallback, memory and malformed response guards');

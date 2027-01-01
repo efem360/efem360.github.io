@@ -2,7 +2,11 @@
 (() => {
   const panel=document.querySelector('.store-statistics');
   if(!panel)return;
-  const keys={'greasy.scripts':'scripts','greasy.installs':'installs','greasy.daily_installs':'daily_installs','firefox.daily_users':'daily_users','firefox.weekly_downloads':'weekly_downloads','edge.active_installs':'active_installs','edge.ratings':'ratings','chrome.downloads':'downloads','chrome.releases':'releases','chrome.release_asset_downloads':'release_asset_downloads','ytmh.stars':'stars','ytmh.forks':'forks','userscripts.stars':'stars','userscripts.forks':'forks','bio.visitors':'visitors','analytics.visitors':'visitors'};
+  // Unavailable is not zero. Normalize placeholders even before the first fetch.
+  for(const missing of panel.querySelectorAll('[data-stat-state="missing"],.stat-unavailable')){
+    missing.textContent='—';missing.setAttribute('aria-label',panel.dataset.unavailable);missing.title=panel.dataset.unavailable;
+  }
+  const keys={'greasy.scripts':'scripts','greasy.installs':'installs','greasy.daily_installs':'daily_installs','firefox.daily_users':'daily_users','firefox.weekly_downloads':'weekly_downloads','edge.active_installs':'active_installs','edge.ratings':'ratings','chrome.downloads':'downloads','chrome.releases':'releases','chrome.release_asset_downloads':'release_asset_downloads','ytmh.stars':'stars','ytmh.forks':'forks','userscripts.stars':'stars','userscripts.forks':'forks','ytmh_traffic.views':'views','userscripts_releases.releases':'releases','userscripts_releases.release_asset_downloads':'release_asset_downloads','userscripts_traffic.views':'views','gmh.stars':'stars','gmh.forks':'forks','gmh_releases.releases':'releases','gmh_releases.release_asset_downloads':'release_asset_downloads','gmh_traffic.views':'views','gmh_firefox.daily_users':'daily_users','gmh_firefox.weekly_downloads':'weekly_downloads','gmh_edge.active_installs':'active_installs','gmh_edge.ratings':'ratings','gmh_chrome.downloads':'downloads','bio.visitors':'visitors','analytics.visitors':'visitors'};
   const raw='https://raw.githubusercontent.com/efem360/efem360.github.io/main/docs/assets/store-stats.json';
   let loading=false, latest=-Infinity;
   const render=snapshot=>{
@@ -15,11 +19,11 @@
     const formatter=new Intl.NumberFormat(document.documentElement.lang||'en');
     const stale=new Set(Array.isArray(snapshot.stale_sources)?snapshot.stale_sources:[]);
     for(const article of panel.querySelectorAll('.store-stat')){
-      const field=article.querySelector('[data-stat]');
-      const source=field?.dataset.stat.split('.')[0];
+      const sources=new Set([...article.querySelectorAll('[data-stat]')].map(field=>field.dataset.stat.split('.')[0]));
+      const dates=[...sources].filter(source=>stale.has(source)).map(source=>new Date(snapshot.source_checked_at?.[source])).filter(date=>Number.isFinite(date.getTime()));
       let note=article.querySelector('.stat-source-stale');
-      if(source&&stale.has(source)){
-        const date=new Date(snapshot.source_checked_at?.[source]);
+      if(dates.length){
+        const date=new Date(Math.min(...dates.map(d=>d.getTime())));
         if(Number.isFinite(date.getTime())){
           if(!note){note=document.createElement('small');note.className='stat-source-stale';note.dir='ltr';article.append(note)}
           note.textContent='◷ '+date.toISOString().slice(0,16).replace('T',' ')+' UTC';
@@ -32,12 +36,12 @@
       const full=el.dataset.stat;
       if(!Object.hasOwn(keys,full))continue;
       const value=snapshot.metrics[full.split('.')[0]]?.[keys[full]];
-      el.textContent=Number.isSafeInteger(value)&&value>=0?formatter.format(value):(full==='bio.visitors'||full==='analytics.visitors'?'—':panel.dataset.unavailable);
-      if(full==='bio.visitors'||full==='analytics.visitors'){
-        const available=Number.isSafeInteger(value)&&value>=0;
-        if(!available)el.setAttribute('aria-label',panel.dataset.unavailable);else el.removeAttribute('aria-label');
-        el.title=available?'30d':panel.dataset.unavailable;
-      }
+      const available=Number.isSafeInteger(value)&&value>=0;
+      el.dataset.statState=available?'available':'missing';
+      el.textContent=available?formatter.format(value):'—';
+      if(!available){el.setAttribute('aria-label',panel.dataset.unavailable);el.title=panel.dataset.unavailable}
+      else{el.removeAttribute('aria-label');el.removeAttribute('title')}
+      if(available&&(full==='bio.visitors'||full==='analytics.visitors'))el.title='30d';
     }
   };
   async function read(url){

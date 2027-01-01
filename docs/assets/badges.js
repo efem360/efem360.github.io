@@ -84,7 +84,20 @@ function badgeMark(record){
  }
  return "";
 }
-const fixedRecords=fixedBadges.map((b,i)=>({platform:b[0],title:b[2],description:desc[i],image:"/assets/badges/"+b[1]+".png"}));
+// Dates verified from the official GitHub profile detail panels on 2027-01-01.
+// Tier-specific fallbacks are not reused when a source reports a newer level.
+const verifiedGithubDates={"pull-shark:x2":"2026-12-09","yolo:":"2026-12-10","quickdraw:":"2026-12-05"};
+function validEarnedDate(value){
+ if(typeof value!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(value))return false;
+ const parsed=new Date(value+"T00:00:00Z");return !Number.isNaN(parsed.getTime())&&parsed.toISOString().slice(0,10)===value;
+}
+function githubDateLabel(record,language){
+ const source=validEarnedDate(record.earnedDate)?record.earnedDate:verifiedGithubDates[record.id+":"+badgeMark(record)];
+ if(!source)return language==="tr"?"Kazanılma tarihi mevcut değil":"Date unavailable";
+ try{return new Intl.DateTimeFormat(language,{day:"numeric",month:"long",year:"numeric",timeZone:"UTC"}).format(new Date(source+"T00:00:00Z"))}
+ catch{return source}
+}
+const fixedRecords=fixedBadges.map((b,i)=>({platform:b[0],id:b[1],title:b[2],description:b[0]==="github"?githubDateLabel({platform:b[0],id:b[1],title:b[2]},lang):desc[i],image:"/assets/badges/"+b[1]+".png"}));
 const previewErrors={en:"Preview unavailable.",tr:"Önizleme alınamadı.",am:"ቅድመ እይታ አይገኝም።",ar:"المعاينة غير متاحة.",az:"Önizləmə əlçatan deyil.",bg:"Прегледът не е наличен.",bn:"প্রিভিউ উপলব্ধ নয়।",cs:"Náhled není dostupný.",da:"Forhåndsvisning utilgængelig.",de:"Vorschau nicht verfügbar.",el:"Η προεπισκόπηση δεν είναι διαθέσιμη.",es:"Vista previa no disponible.",et:"Eelvaade pole saadaval.",fa:"پیش‌نمایش در دسترس نیست.",fi:"Esikatselu ei ole saatavilla.",fil:"Hindi available ang preview.",fr:"Aperçu indisponible.",gu:"પૂર્વાવલોકન ઉપલબ્ધ નથી.",he:"התצוגה המקדימה אינה זמינה.",hi:"पूर्वावलोकन उपलब्ध नहीं है।",hr:"Pretpregled nije dostupan.",hu:"Az előnézet nem érhető el.",hy:"Նախադիտումը հասանելի չէ։",id:"Pratinjau tidak tersedia.",it:"Anteprima non disponibile.",ja:"プレビューを表示できません。",ka:"წინასწარი ნახვა მიუწვდომელია.",kk:"Алдын ала қарау қолжетімсіз.",km:"មិនអាចមើលជាមុនបានទេ។",ko:"미리 보기를 사용할 수 없습니다.",lo:"ບໍ່ສາມາດເບິ່ງກ່ອນໄດ້.",lt:"Peržiūra nepasiekiama.",lv:"Priekšskatījums nav pieejams.",mn:"Урьдчилан харах боломжгүй.",mr:"पूर्वावलोकन उपलब्ध नाही.",ms:"Pratonton tidak tersedia.",my:"အစမ်းကြည့်ရှုမှု မရနိုင်ပါ။",nb:"Forhåndsvisning er utilgjengelig.",ne:"पूर्वावलोकन उपलब्ध छैन।",nl:"Voorbeeld niet beschikbaar.",pa:"ਪੂਰਵਦਰਸ਼ਨ ਉਪਲਬਧ ਨਹੀਂ ਹੈ।",pl:"Podgląd niedostępny.","pt-br":"Prévia indisponível.",ro:"Previzualizarea nu este disponibilă.",ru:"Предпросмотр недоступен.",si:"පෙරදසුන ලබා ගත නොහැක.",sk:"Náhľad nie je dostupný.",sl:"Predogled ni na voljo.",sq:"Pamja paraprake nuk është e disponueshme.",sr:"Преглед није доступан.",sv:"Förhandsvisning saknas.",sw:"Hakuna hakikisho.",ta:"முன்னோட்டம் கிடைக்கவில்லை.",te:"ప్రివ్యూ అందుబాటులో లేదు.",th:"ไม่สามารถแสดงตัวอย่างได้",uk:"Попередній перегляд недоступний.",ur:"پیش منظر دستیاب نہیں۔",uz:"Oldindan ko‘rish mavjud emas.",vi:"Không có bản xem trước.",zh:"暂时无法预览。"};
 const previewError=previewErrors[lang]||previewErrors[location.pathname.split("/")[1]]||previewErrors.en;
 async function configAndClient(){
@@ -104,7 +117,7 @@ function safeBadge(record,platform){
  try{const u=new URL(record.image);if(u.protocol!=="https:"||u.username||u.password||u.port||u.search||u.hash)return null;
   if(platform==="github"&&(u.hostname!=="github.githubassets.com"||!/^\/assets\/[a-zA-Z0-9_.-]+\.(png|webp|svg)$/.test(u.pathname)))return null;
   if(platform==="google"&&(!["www.gstatic.com","developers.google.com"].includes(u.hostname)||!/^\/(googledevelopers\/)?profile\/badges\/[a-zA-Z0-9_./-]+\.(svg|png|webp)$/.test(u.pathname)||u.pathname.includes("..")))return null;
-  return {platform,id:record.id,title:record.title,description:typeof record.description==="string"?record.description.slice(0,180):record.title,image:u.href,tier:typeof record.tier==="string"?record.tier:null,counter:Number.isInteger(record.counter)?record.counter:null};
+  return {platform,id:record.id,title:record.title,description:platform==="github"?githubDateLabel(record,lang):typeof record.description==="string"?record.description.slice(0,180):record.title,image:u.href,tier:typeof record.tier==="string"?record.tier:null,counter:Number.isInteger(record.counter)?record.counter:null};
  }catch{return null}
 }
 async function refreshBadges(){

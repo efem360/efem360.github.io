@@ -1,4 +1,5 @@
 import hashlib, re, shutil
+from datetime import datetime
 from urllib.parse import urlparse,urljoin,parse_qs
 GOOGLE_PROFILE="https://me.developers.google.com/u/efem360"
 GITHUB_PROFILE="https://github.com/efem360?tab=achievements"
@@ -31,7 +32,7 @@ def github_badges(html):
         if not title or not asset: continue
         tier="".join(a.xpath(".//*[contains(@class,'achievement-tier-label')]/text()")).strip()
         if not re.fullmatch(r"x[0-9]{1,4}",tier): tier=""
-        seen.add(slug); out.append({"platform":"github","id":slug,"title":title+(" · "+tier if tier else ""),"description":title,"image":asset,**({"tier":tier} if tier else {})})
+        seen.add(slug); out.append({"platform":"github","id":slug,"title":title+(" · "+tier if tier else ""),"description":"","image":asset,**({"tier":tier} if tier else {})})
     if not out: raise RuntimeError("No reliably parsed achievements")
     return out[:500]
 
@@ -52,11 +53,67 @@ def google_badges(html):
     if not out:raise RuntimeError("No reliably parsed Google badges")
     return out[:500]
 
+def github_unlock_date(value):
+    """Return an ISO calendar date only from a valid official UTC datetime."""
+    if not isinstance(value,str) or not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z",value):
+        return None
+    try:return datetime.strptime(value,"%Y-%m-%dT%H:%M:%SZ").date().isoformat()
+    except ValueError:return None
+
+def select_github_date(entries, tier=""):
+    dates={github_unlock_date(value) for value,_ in entries};dates.discard(None)
+    if len(dates)==1:return next(iter(dates))
+    # Match an explicitly labelled current-level unlock date if multiple dates
+    # are present; never infer a date from a differently labelled level.
+    label={"x2":"Bronze","x3":"Silver","x4":"Gold"}.get(tier)
+    pattern=r"\b"+label+r" unlocked\b" if label else (r"\bFirst unlocked\b" if not tier else None)
+    if not pattern:return None
+    matching={github_unlock_date(value) for value,context in entries if re.search(pattern,context or "",re.I)};matching.discard(None)
+    return next(iter(matching)) if len(matching)==1 else None
+
+def enrich_github_dates(records):
+    # Read genuine public achievement details through GitHub's normal UI.
+    # Anonymous session, no account data, no invented dates if a panel fails.
+    from playwright.sync_api import sync_playwright
+    with sync_playwright() as pw:
+        browser=pw.chromium.launch(headless=True,executable_path=shutil.which("google-chrome") or shutil.which("chromium"),args=["--disable-dev-shm-usage"])
+        try:
+            ctx=browser.new_context(locale="en-US",accept_downloads=False)
+            page=ctx.new_page()
+            page.goto(GITHUB_PROFILE,wait_until="domcontentloaded",timeout=20000)
+            if urlparse(page.url).netloc!="github.com":raise RuntimeError("Unexpected GitHub profile redirect")
+            for record in records[:20]:
+                title=record["title"].split(" · ")[0]
+                button=page.get_by_role("button",name=re.compile(r"^Achievement: "+re.escape(title)+r"(?:\s|$)"))
+                date_nodes=page.locator(".achievement-history-unlocked-at relative-time:visible")
+                try:
+                    if button.count()!=1:continue
+                    button.click(timeout=3000)
+                    date_nodes.first.wait_for(timeout=5000)
+                    entries=[(node.get_attribute("datetime",timeout=1000),node.evaluate("n => n.closest('.achievement-history-unlocked-at')?.parentElement?.textContent || ''")) for node in date_nodes.all()]
+                    date=select_github_date(entries,record.get("tier",""))
+                    if date:
+                        record["earnedDate"]=date
+                except Exception:
+                    pass
+                finally:
+                    try:
+                        page.keyboard.press("Escape")
+                        date_nodes.first.wait_for(state="hidden",timeout=1500)
+                    except Exception:
+                        # Never read a stale date from a different achievement.
+                        page.goto(GITHUB_PROFILE,wait_until="domcontentloaded",timeout=20000)
+        finally:browser.close()
+    return records
+
 def live_github():
     import httpx
     with httpx.Client(timeout=12,follow_redirects=False) as client:
         r=client.get(GITHUB_PROFILE,headers={"Accept":"text/html","User-Agent":"efem360-portfolio-badges/1.0"})
-        r.raise_for_status();return github_badges(r.text)
+        r.raise_for_status()
+        records=github_badges(r.text)
+    try:return enrich_github_dates(records)
+    except Exception:return records
 
 def live_google():
     import httpx

@@ -8,12 +8,90 @@ SOURCES = {
   "edge": "https://microsoftedge.microsoft.com/addons/getproductdetailsbycrxid/hbjpapdoflfmkmicdbgepaijghnkeoap",
   "chrome": "https://api.github.com/repos/efem360/YouTube-Master-Hub/releases?per_page=100",
   "ytmh": "https://api.github.com/repos/efem360/YouTube-Master-Hub",
-  "userscripts": "https://api.github.com/repos/efem360/Tampermonkey-Scripts"
+  "userscripts": "https://api.github.com/repos/efem360/Tampermonkey-Scripts",
+  "gmh": "https://api.github.com/repos/efem360/Google-Master-Hub",
+  "ytmh_traffic": "https://api.github.com/repos/efem360/YouTube-Master-Hub/traffic/views",
+  "userscripts_releases": "https://api.github.com/repos/efem360/Tampermonkey-Scripts/releases?per_page=100",
+  "userscripts_traffic": "https://api.github.com/repos/efem360/Tampermonkey-Scripts/traffic/views",
+  "gmh_releases": "https://api.github.com/repos/efem360/Google-Master-Hub/releases?per_page=100",
+  "gmh_traffic": "https://api.github.com/repos/efem360/Google-Master-Hub/traffic/views"
 }
+class NonPublicSource(ValueError):
+    """Never publish a private repository's metrics."""
+
+GMH_OWNER="efem360"
+GMH_STORE_KEYS={"firefox","edge","chrome"}
+def validate_gmh_config(raw):
+    """Accept identifiers only. Endpoints are constructed from a fixed allowlist."""
+    if type(raw) is not dict or set(raw)!=GMH_STORE_KEYS:raise ValueError("Invalid store config")
+    result={}
+    for platform,entry in raw.items():
+        if entry is None:continue
+        field={"firefox":"slug","edge":"crx_id","chrome":"asset_prefix"}[platform]
+        pattern={"firefox":r"[a-z0-9][a-z0-9_-]{0,99}","edge":r"[a-p]{32}","chrome":r"google-master-hub-chrome-[a-z0-9.-]{0,40}"}[platform]
+        if type(entry) is not dict or set(entry)!={"owner",field} or entry["owner"]!=GMH_OWNER or not isinstance(entry[field],str) or not re.fullmatch(pattern,entry[field]):
+            raise ValueError("Invalid Google Master Hub listing identity")
+        result[platform]=entry
+    return result
+
+try:
+    GMH_SETTINGS=validate_gmh_config(json.loads(Path(__file__).with_name("gmh_store_sources.json").read_text(encoding="utf-8")))
+except (OSError,ValueError):
+    GMH_SETTINGS={}
+    print("Google Master Hub store source config unavailable",file=sys.stderr)
+if "firefox" in GMH_SETTINGS:
+    SOURCES["gmh_firefox"]="https://addons.mozilla.org/api/v5/addons/addon/"+GMH_SETTINGS["firefox"]["slug"]+"/"
+if "edge" in GMH_SETTINGS:
+    SOURCES["gmh_edge"]="https://microsoftedge.microsoft.com/addons/getproductdetailsbycrxid/"+GMH_SETTINGS["edge"]["crx_id"]
+if "chrome" in GMH_SETTINGS:
+    SOURCES["gmh_chrome"]="https://api.github.com/repos/efem360/Google-Master-Hub/releases?per_page=100"
+
+def gmh_name(value):
+    names=value.values() if isinstance(value,dict) else [value]
+    return any(isinstance(name,str) and re.sub(r"[^a-z0-9]+","",name.casefold())=="googlemasterhub" for name in names)
+
+def parse_gmh_store(key,body,settings):
+    if key=="gmh_firefox":
+        if body.get("slug")!=settings["firefox"]["slug"] or not gmh_name(body.get("name")) or not any(a.get("username","").casefold()==GMH_OWNER or a.get("name","").casefold()==GMH_OWNER for a in body.get("authors",[]) if isinstance(a,dict)):
+            raise NonPublicSource("Unverified Mozilla listing identity")
+        return {"daily_users":integer(body["average_daily_users"]),"weekly_downloads":integer(body["weekly_downloads"])}
+    if key=="gmh_edge":
+        if body.get("crxId")!=settings["edge"]["crx_id"] or str(body.get("developer","")).casefold()!=GMH_OWNER or not gmh_name(body.get("name")):
+            raise NonPublicSource("Unverified Edge listing identity")
+        return {"active_installs":integer(body["activeInstallCount"]),"ratings":integer(body["ratingCount"])}
+    if key=="gmh_chrome":
+        assets=[a for r in body if r["draft"] is False for a in r["assets"] if re.fullmatch(re.escape(settings["chrome"]["asset_prefix"])+r"[A-Za-z0-9.-]+\.zip",a["name"])]
+        if not assets or len({a["id"] for a in assets})!=len(assets):raise NonPublicSource("Unverified Google Master Hub Chrome release assets")
+        return {"downloads":sum(integer(a["download_count"]) for a in assets)}
+    raise ValueError("Unsupported Google Master Hub source")
 def integer(value):
     if type(value) is not int or value < 0: raise ValueError("Invalid count")
     return value
+REPO_METADATA={"ytmh","userscripts","gmh"}
 def read(key):
+    # Public repository metadata is an explicit visibility precondition for
+    # separately collected release and aggregate traffic metrics. Metadata
+    # failure (including inaccessible/404 repos) is unknown, never public.
+    if key in {"chrome","gmh_chrome"} or key.endswith(("_releases","_traffic")):
+        read("ytmh" if key=="chrome" else "gmh" if key=="gmh_chrome" else key.rsplit("_",1)[0])
+    try:
+        return read_source(key)
+    except NonPublicSource:
+        raise
+    except Exception as exc:
+        if key in REPO_METADATA:
+            raise NonPublicSource("Repository public visibility could not be verified") from exc
+        if (key in {"chrome","gmh_chrome","gmh_firefox","gmh_edge"} or key.endswith(("_releases","_traffic"))) and isinstance(exc,urllib.error.HTTPError) and exc.code in {401,403,404}:
+            raise NonPublicSource("Repository statistics access could not be verified") from exc
+        raise
+
+def previous_metric(previous,key,exc):
+    # Never persist historical values for an unknown/inaccessible/private repo.
+    # A configured store identifier may have changed since yesterday; without
+    # fresh identity validation, old counters could belong to a different listing.
+    return None if isinstance(exc,NonPublicSource) or key in {"gmh_firefox","gmh_edge","gmh_chrome"} else previous.get("metrics",{}).get(key)
+
+def read_source(key):
     headers={"User-Agent":"efem360-public-portfolio-stats/1.0","Accept":"application/json"}
     # The ephemeral Actions token is sent only to the fixed GitHub API endpoints.
     if SOURCES[key].startswith("https://api.github.com/repos/efem360/") and os.environ.get("GITHUB_TOKEN"):
@@ -24,11 +102,24 @@ def read(key):
         req.add_unredirected_header("Authorization","Bearer "+os.environ["GITHUB_TOKEN"])
     with urllib.request.urlopen(req,timeout=20) as r:
         if r.status != 200 or r.geturl().split('/')[2] != SOURCES[key].split('/')[2]: raise ValueError("Unexpected response")
-        if key == "chrome" and 'rel="next"' in r.headers.get("Link",""): raise ValueError("More release pages than bounded collector supports")
+        if (key in {"chrome","gmh_chrome"} or key.endswith("_releases")) and 'rel="next"' in r.headers.get("Link",""): raise ValueError("More release pages than bounded collector supports")
         body = json.loads(r.read(2_000_000))
-    if key in {"ytmh","userscripts"}:
-        if body["private"] or body["full_name"].lower() != SOURCES[key].split("/repos/")[1].lower(): raise ValueError("Unexpected repository")
+    if key in {"gmh_firefox","gmh_edge","gmh_chrome"}:
+        return parse_gmh_store(key,body,GMH_SETTINGS)
+    if key in {"ytmh","userscripts","gmh"}:
+        if body.get("private") is not False or body.get("visibility","public") != "public": raise NonPublicSource("Repository is not public")
+        if body["full_name"].lower() != SOURCES[key].split("/repos/")[1].lower(): raise ValueError("Unexpected repository")
         return {"stars":integer(body["stargazers_count"]), "forks":integer(body["forks_count"])}
+    if key.endswith("_traffic"):
+        # GitHub permits the 14-day aggregate only when the caller has sufficient
+        # repository rights. Never publish unique visitor or per-day records.
+        return {"views":integer(body["count"])}
+    if key.endswith("_releases"):
+        if type(body) is not list:raise ValueError("Invalid releases response")
+        releases=[r for r in body if r["draft"] is False]
+        assets=[a for r in releases for a in r["assets"]]
+        if len({r["id"] for r in releases})!=len(releases) or len({a["id"] for a in assets})!=len(assets):raise ValueError("Duplicate release records")
+        return {"releases":len(releases),"release_asset_downloads":sum(integer(a["download_count"]) for a in assets)}
     if key == "greasy":
         if body["id"] != 929592 or body["name"] != "efem360": raise ValueError("Unexpected author")
         scripts = body["scripts"]
@@ -76,7 +167,9 @@ def read_analytics(property_id, hostname):
     return {"visitors":integer(int(value))}
 def main():
     now=datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds").replace("+00:00","Z")
-    out={"checked_at":now,"metrics":{},"source_checked_at":{},"stale_sources":[],"successful_sources":[]}
+    # Explicit null when a store source remains unconfigured or is removed.
+    unconfigured={"gmh_"+p:None for p in GMH_STORE_KEYS if p not in GMH_SETTINGS}
+    out={"checked_at":now,"metrics":unconfigured,"source_checked_at":{},"stale_sources":[],"successful_sources":[]}
     try:
         previous=json.loads(Path("docs/assets/store-stats.json").read_text(encoding="utf-8"))
     except (OSError,ValueError):
@@ -99,7 +192,9 @@ def main():
                 out["source_checked_at"][key]=now
                 out["successful_sources"].append(key)
             except Exception as exc:
-                old=previous.get("metrics",{}).get(key)
+                # A source explicitly identified as nonpublic never retains
+                # earlier values. Other failures preserve last verified public data.
+                old=previous_metric(previous,key,exc)
                 out["metrics"][key]=old if isinstance(old,dict) else None
                 if isinstance(old,dict):
                     out["source_checked_at"][key]=previous.get("source_checked_at",{}).get(key,previous.get("checked_at"))

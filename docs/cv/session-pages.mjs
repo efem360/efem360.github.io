@@ -1,10 +1,20 @@
-import {loadManifest,loadPage} from './catalog-client.mjs?v=loading4';
+import {loadManifest,loadPage,loadBundle} from './catalog-client.mjs?v=bundle7';
 
 // Blobs are held in this page's memory only. Keep the full document available
 // for navigation, but bound parallelism and compressed memory on mobile.
-export async function loadDocumentSession(base,id,requestedPage=1,{concurrency=4,maxBytes=96*1024*1024,onProgress=()=>{}}={}){
+export async function loadDocumentSession(base,id,requestedPage=1,{concurrency=4,maxBytes=96*1024*1024,onProgress=()=>{},bundleEnabled=false}={}){
  if(!Number.isInteger(concurrency)||concurrency<1||concurrency>4||!Number.isSafeInteger(maxBytes)||maxBytes<1)throw Error('Invalid document session limits');
  const requested=Number.isSafeInteger(requestedPage)&&requestedPage>0?requestedPage:1;
+ if(bundleEnabled===true){
+  const packed=await loadBundle(base,id);
+  if(packed){
+   const {manifest,blobs}=packed;
+   const total=blobs.reduce((sum,blob)=>sum+blob.size,0);
+   if(total>maxBytes)throw Error('Document too large');
+   onProgress(0,manifest.pages);onProgress(manifest.pages,manifest.pages);
+   return sessionFor(manifest,Math.min(manifest.pages,requested)-1,blobs);
+  }
+ }
  // Start page 1 beside the manifest, but let the remaining pool begin as soon
  // as the manifest is known, rather than waiting for page 1 to finish.
  const eager=requested===1?loadPage(base,id,1).then(blob=>({blob}),error=>({error})):null;
@@ -28,6 +38,9 @@ export async function loadDocumentSession(base,id,requestedPage=1,{concurrency=4
  }
  await Promise.all(Array.from({length:Math.min(concurrency,order.length)},worker));
  if(failure)throw failure;
+ return sessionFor(manifest,index,blobs);
+}
+function sessionFor(manifest,index,blobs){
  const urls=[];
  try{for(const blob of blobs)urls.push(URL.createObjectURL(blob))}catch(e){for(const url of urls)URL.revokeObjectURL(url);throw e}
  let closed=false;

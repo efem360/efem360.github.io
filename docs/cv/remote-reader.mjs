@@ -1,5 +1,5 @@
-import {safePerson,safeLang,loadCatalog,routeFor,shareURL,DEFAULT_PERSON} from "./catalog-client.mjs?v=loading4";
-import {loadDocumentSession} from "./session-pages.mjs?v=progress6";
+import {safePerson,safeLang,loadCatalog,routeFor,shareURL,DEFAULT_PERSON} from "./catalog-client.mjs?v=bundle7";
+import {loadDocumentSession} from "./session-pages.mjs?v=bundle7";
 const $=id=>document.getElementById(id),generic=document.body.dataset.route==="generic",params=new URLSearchParams(location.search);
 const requestedPerson=generic?(params.has("person")?safePerson(params.get("person")):DEFAULT_PERSON):DEFAULT_PERSON;
 const requestedLang=generic?(params.has("lang")?safeLang(params.get("lang")):"tr"):safeLang(document.body.dataset.lang)||"tr";
@@ -13,22 +13,26 @@ function selectors(rows,current,target){target.replaceChildren();const people=ne
  if(people.size>1||!current){target.append(mk(messages.person,[...people],people.has(person)?person:[...people][0]?.[0],p=>{const found=rows.find(x=>x.personId===p&&x.language===requestedLang)||rows.find(x=>x.personId===p);if(found)location.href=routeFor(found.personId,found.language,false)}))}
  const flags={tr:{file:"tr.svg",label:"Türkçe"},en:{file:"gb.svg",label:"English"}};
  const same=rows.filter(x=>x.personId===person),currentLang=current?.language||requestedLang;
- for(const row of same){const a=document.createElement("a"),flag=flags[row.language];a.className="cv-language";a.href=routeFor(person,row.language,!generic);a.setAttribute("aria-label",flag?.label||row.language.toUpperCase());a.title=flag?.label||row.language.toUpperCase();if(current&&row.language===currentLang)a.setAttribute("aria-current","page");
-  if(flag){const img=document.createElement("img");img.src="/assets/flags/"+flag.file;img.alt="";img.width=21;img.height=15;a.append(img)}else a.textContent=row.language.toUpperCase();target.append(a);
- }
+ if(!same.length)return;
+ const labelFor=l=>flags[l]?.label||l.toUpperCase();
+ const addFlag=(el,l,withText=false)=>{const flag=flags[l];if(flag){const img=document.createElement("img");img.src="/assets/flags/"+flag.file;img.alt="";img.width=21;img.height=15;el.append(img)}if(withText||!flag){const text=document.createElement("span");text.textContent=labelFor(l);el.append(text)}};
+ const menu=document.createElement("details"),summary=document.createElement("summary"),choices=document.createElement("div");menu.className="cv-language-menu";summary.className="cv-language cv-language-toggle";summary.setAttribute("aria-label",messages.language+": "+labelFor(currentLang));summary.title=labelFor(currentLang);addFlag(summary,currentLang);const arrow=document.createElement("span");arrow.className="cv-language-chevron";arrow.setAttribute("aria-hidden","true");summary.append(arrow);choices.className="cv-language-options";
+ for(const row of same){const a=document.createElement("a");a.className="cv-language-option";a.href=routeFor(person,row.language,!generic);a.setAttribute("aria-label",labelFor(row.language));if(row.language===currentLang)a.setAttribute("aria-current","page");addFlag(a,row.language,true);choices.append(a)}
+ const place=()=>{if(!menu.open)return;const r=summary.getBoundingClientRect(),w=choices.offsetWidth||145;choices.style.left=Math.max(6,Math.min(innerWidth-w-6,r.left))+"px";choices.style.bottom=Math.max(6,innerHeight-r.top+7)+"px"};
+ menu.addEventListener("toggle",place);window.addEventListener("resize",()=>{menu.open=false});document.addEventListener("pointerdown",e=>{if(!menu.contains(e.target))menu.open=false});menu.addEventListener("keydown",e=>{if(e.key==="Escape"){menu.open=false;summary.focus()}});menu.append(summary,choices);target.append(menu);
 }
 (async()=>{
  showState(messages.load,true);
  let provider;
  try{
   const config=await fetch(new URL("sources.json",base),{cache:"no-store",credentials:"omit"});if(!config.ok)throw Error("Config unavailable");
-  const catalog=await loadCatalog(await config.json());labelUI();const row=catalog.cvs.find(x=>x.personId===requestedPerson&&x.language===requestedLang);
+  const configData=await config.json();const catalog=await loadCatalog(configData);labelUI();const row=catalog.cvs.find(x=>x.personId===requestedPerson&&x.language===requestedLang);
   if(!row){showState(catalog.cvs.length?messages.choose:messages.pending);if(catalog.cvs.length){const box=document.createElement("div");box.className="source-selectors";$("source-state").append(box);selectors(catalog.cvs,null,box)}return}
   const nav=document.querySelector(".reader-links nav");selectors(catalog.cvs,row,nav);document.title=row.title+" | "+row.displayName;document.querySelector("h1").textContent=row.title;window.cvShareURL=page=>shareURL(row.personId,row.language,page,!generic);
   const deep=location.hash.match(/^#page=([1-9][0-9]*)$/),requestedPage=deep?Number(deep[1]):1;
   // Fetch every validated page before exposing the book. All blob URLs are in
   // session memory, not persistent browser storage or public Drive links.
-  const [sessionResult,...assets]=await Promise.allSettled([loadDocumentSession(catalog.base,row.id,requestedPage,{onProgress:(done,total)=>{const progress=$("cv-progress"),count=$("cv-progress-count");progress.max=total;progress.value=done;count.textContent=String(done).padStart(2,"0")+" / "+String(total).padStart(2,"0");$("source-message").textContent=messages.load+" "+done+" / "+total}}),script("vendor/page-flip.2.0.7.min.js"),script("vendor/qrcode.js")]);
+  const [sessionResult,...assets]=await Promise.allSettled([loadDocumentSession(catalog.base,row.id,requestedPage,{bundleEnabled:configData.documentBundleEnabled===true,onProgress:(done,total)=>{const progress=$("cv-progress"),count=$("cv-progress-count");progress.max=total;progress.value=done;count.textContent=String(done).padStart(2,"0")+" / "+String(total).padStart(2,"0");$("source-message").textContent=messages.load+" "+done+" / "+total}}),script("vendor/page-flip.2.0.7.min.js"),script("vendor/qrcode.js")]);
   if(sessionResult.status!=="fulfilled")throw sessionResult.reason;
   provider=sessionResult.value;
   const failedAsset=assets.find(result=>result.status==="rejected");if(failedAsset)throw failedAsset.reason;
