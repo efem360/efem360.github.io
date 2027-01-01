@@ -41,6 +41,7 @@ for(const file of ['index.html','tr/index.html','en/index.html']){
  assert.match(html,/id="source-state" class="source-state" data-state="loading"/);
  assert.match(html,/class="cv-loading-panel" aria-hidden="true"/);
  assert.match(html,/<progress id="cv-progress" class="cv-loading-progress"><\/progress>/);
+ assert.match(html,/assets\/flags\/tr\.svg/);assert.match(html,/assets\/flags\/gb\.svg/);assert.match(html,/class="reader-credit"><span>Designed by<\/span> <strong>Kemal Kalender<\/strong>/);
  assert.doesNotMatch(html,/source has not been configured|bağlantısı henüz yapılandırılmadı/i);
 }
 console.log('PASS: concurrent opening page, deep-link clamp, failure closed, three initial loading states');
