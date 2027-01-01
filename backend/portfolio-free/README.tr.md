@@ -1,0 +1,32 @@
+# Ücretsiz, korumalı portföy bağlantısı
+
+**Canlıya almadan önce:** GitHub Actions yalnızca public efem360/efem360.github.io deposunda standart ubuntu-latest runner kullanır. Private depoda veya farklı dalda çalıştırılmaz; public standart runner ücretsizdir. Artifact/cache kullanılmaz. Google Cloud faturalandırmasını açmayın. Cloud Run kullanılmaz. Apps Script ve Drive ücretsiz kotalarına tabidir.
+
+## Mimari
+- Kaynak PDF/PNG/JPEG/WebP dosyalar, Google Drive'da "Kısıtlı" paylaşımda kalır.
+- Özel Apps Script projesi, Portföy Bağlantıları tablosunun CV / Belgeler sekmelerini her istekte okur. Açık olmayan veya kaldırılan satırların önizlemeleri sunulmaz. Özel Drive linkleri ziyaretçiye dönmez.
+- Mevcut public `efem360/efem360.github.io` deposunda `backend/portfolio-free/worker/` altında yalnızca işleyici kodu saklanır. Orijinal dosyalar ve sayfa görüntüleri hiçbir GitHub deposuna, artefakta, cache'e veya loga kaydedilmez. Standart runner yalnızca bellek içinde dönüşüm yapar, WebP'yi özel Drive önizleme klasörüne gönderir.
+- HMAC ile yalnızca yetkili işçi kaynak dosyayı alabilir. Genel API yalnızca yayınlanan kaydın metaverisini ve WebP sayfalarını döndürür. PDF'nin kendisi verilmez. Ekranda görünen sayfa görsellerinin kopyalanması veya ekran görüntüsü alınması tamamen engellenemez.
+- Google Developer ve GitHub rozetleri, halkın görebildiği resmi profil sayfalarından istek üzerine alınır. Sağlayıcıların belgelenmiş kazanılan rozet webhook'u/API'si bulunmadığından ziyaretle tetiklenen yenileme kullanılır; zamanlayıcı yoktur. Son doğrulanmış kayıtlar hata halinde korunur.
+- Koruma/kota sınırları: 25 MiB kaynak, 1000 sayfa, her sayfa en çok 12.5 MP, günlük 30 belge ve 8 rozet iş tetiklemesi, bir dakikalık tetikleme aralığı. İşler ücretsiz kotayla ayrıca sınırlandırılır. Kaynak belge düzenlemesinde ilk sonraki ziyarette yeni sürüm hazırlanır.
+
+## Kurulum
+1. Mevcut public depo `efem360/efem360.github.io` içinde `.github/workflows/portfolio-render.yml` ve `backend/portfolio-free/worker/` kullanılır. Yeni depo oluşturulmaz.
+2. Yalnızca bu depo ile sınırlanmış, yalnızca Actions read/write ve zorunlu Metadata read yetkili fine-grained PAT oluşturun. Token'ı hiçbir sohbete veya GitHub dosyasına yapıştırmayın.
+3. Google Apps Script'te yeni, sahibi siz olan bağımsız bir proje oluşturun. `Code.gs` kodunu yerleştirin. Proje ayarlarında Script Properties:
+   - `PORTFOLIO_SHEET_ID`: mevcut Portföy Bağlantıları Google Sheet ID
+   - `PORTFOLIO_CACHE_FOLDER_ID`: yalnızca sizin erişebildiğiniz önizleme Drive klasörünün ID'si
+   - `PORTFOLIO_WORKER_REPO`: efem360/efem360.github.io
+   - `PORTFOLIO_ACTIONS_TOKEN`: 2. adımda oluşturulan token
+   - `PORTFOLIO_WORKER_SECRET`: yerel `openssl rand -hex 32` ile üretilmiş 64 karakterlik rastgele değer.
+4. Dağıt > Yeni dağıtım > Web uygulaması: çalıştıran **Ben**, erişim **Herkes** (anonim dahil). Web uygulaması adresini not edin. Özel Script Properties, web uygulamasından döndürülmez.
+5. Mevcut GitHub deposunda Settings > Environments > portfolio-render ortamını oluşturun; Deployment branches: Selected branches, yalnız main. Environment secrets bölümünde: `PORTFOLIO_SCRIPT_URL` (web app URL'si) ve `PORTFOLIO_WORKER_SECRET` (3. adımla aynı) ekleyin.
+6. Apps Script editöründe `installPortfolioTriggers` işlevini çalıştırıp izin verin. Sadece public standart runner, ortam kısıtları ve gizli ayarlar doğrulandıktan sonra `requestInitialRender` çalıştırın.
+7. Workflow görünürlüğü nedeniyle tüm belge işleyicisi stdout/stderr'i bastırır; yalnız genel başarı/hata görünür. İlk işin sonunda anonim olarak `?op=catalog`, `?op=manifest&id=...`, `?op=page&id=...&n=1` kontrol edin. `?op=source` ve imzasız POST reddedilmelidir. Her iki CV'nin testini, silme/pasif alma, tekrar etkinleştirme, çok sayfalı belge ve rozet testini tamamlayın.
+8. Yalnızca doğrulandıktan sonra `docs/cv/sources.json` içindeki `protectedScriptEndpoint` değerini yeni /exec URL ile değiştirip PR birleştirin. Eski açık PDF/Drive-link API'sini doğrulanmış geçiş sonrasında devre dışı bırakın.
+9. CV ekranının HTML, CSS, okuyucu kontrolleri ve mevcut kitap görünümü değişmez. Yalnızca katalog/veri katmanı güncellenir. Geri alma: eski API'yi tekrar açık hale getirmeden güvenli önceki uygulama sürümüne dönün.
+
+## Tabloda günlük kullanım
+CV: dil kodu (tr/en vb.), başlık, özel Drive PDF linki, yayınla, kişi kodu (kemal/gulsen vb.), görünen ad, açıklama.
+Belgeler: başlık, özel Drive PDF veya PNG/JPG/WebP linki, yayınla, tür (isteğe bağlı; boşsa otomatik tanımlanır), açıklama.
+Linki silmek, satırı silmek veya tiki kaldırmak kaydı bir sonraki katalog/önizleme isteğinde kaldırır; Drive'daki asıl dosyayı silmez. Önceden ziyaretçiye gösterilmiş görüntüler geri alınamaz.

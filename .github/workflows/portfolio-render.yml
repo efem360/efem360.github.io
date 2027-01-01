@@ -1,0 +1,35 @@
+name: Render protected portfolio previews
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: protected-portfolio-render
+  cancel-in-progress: false
+jobs:
+  render:
+    # Never use a paid/private or nonmain runner, or run from a fork.
+    if: github.repository == 'efem360/efem360.github.io' && github.ref == 'refs/heads/main' && github.event.repository.visibility == 'public' && github.event.repository.private == false && github.actor == 'efem360'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: portfolio-render
+    defaults:
+      run:
+        working-directory: backend/portfolio-free/worker
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Install pinned dependencies without a cache
+        run: python -m pip install --no-cache-dir --disable-pip-version-check -r requirements.txt
+      - name: Process protected sources in transient memory
+        env:
+          PORTFOLIO_SCRIPT_URL: ${{ secrets.PORTFOLIO_SCRIPT_URL }}
+          PORTFOLIO_WORKER_SECRET: ${{ secrets.PORTFOLIO_WORKER_SECRET }}
+        run: |
+          if python worker.py >/dev/null 2>&1; then
+            echo "Protected worker completed."
+          else
+            echo "Protected worker unavailable. No document data logged."
+            exit 1
+          fi
