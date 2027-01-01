@@ -98,7 +98,7 @@ Other YouTube Master Hub browser distribution information is maintained on the p
 - [Bio.link](https://bio.link/kemalkalender)
 - [Wellfound professional profile](https://wellfound.com/u/kemal-kalender)
 - [YouTube Master Hub](https://github.com/efem360/YouTube-Master-Hub)
-- [Google Master Hub](https://github.com/efem360/Google-Master-Hub) — native browser-extension development preview for modular Google search and productivity tools, maintained by Kemal Kalender / efem360. [Current available development releases](https://github.com/efem360/Google-Master-Hub/releases) and [source attribution](https://github.com/efem360/Google-Master-Hub/blob/main/AUTHORS.md). Public source; browser-store availability remains subject to actual approval.
+- [Google Master Hub](https://github.com/efem360/Google-Master-Hub) — native browser-extension development preview for modular Google search and productivity tools, maintained by Kemal Kalender / efem360. [Current available development releases](https://github.com/efem360/Google-Master-Hub/releases) and [source attribution](https://github.com/efem360/Google-Master-Hub/blob/main/AUTHORS.md). Public source; [Microsoft Edge Add-ons (live)](https://microsoftedge.microsoft.com/addons/detail/google-master-hub/ddppenlcdmkjojmkmgdhlnoohjgogmnh). Other browser-store availability remains subject to actual approval.
 - [Mozilla developer profile](https://addons.mozilla.org/en-US/firefox/user/20400597/)
 - [Firefox Add-ons](https://addons.mozilla.org/addon/youtube-master-hub/)
 - [Microsoft Edge Add-ons](https://microsoftedge.microsoft.com/addons/detail/hbjpapdoflfmkmicdbgepaijghnkeoap)
