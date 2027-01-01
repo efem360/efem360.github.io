@@ -135,3 +135,15 @@
   .project-stat-tamper .project-stat-row.github dl,.project-stat-speech .project-stat-row.github dl{gap:8px}
   .project-stat-maps .project-figures{gap:8px}
 }
+
+/* Use the same real brand artwork as the publication channels. */
+.project-statistics .project-stat-row.chrome{--brand-logo:url("/assets/store-brands/chrome.png")}
+.project-statistics .project-stat-row.firefox{--brand-logo:url("/assets/store-brands/firefox.png")}
+.project-statistics .project-stat-row.edge{--brand-logo:url("/assets/store-brands/edge.svg")}
+.project-statistics .project-stat-row.opera{--brand-logo:url("/assets/store-brands/opera.png")}
+.project-statistics .project-stat-row.greasy{--brand-logo:url("/assets/store-brands/greasyfork.png")}
+.project-statistics .project-stat-row:is(.chrome,.firefox,.edge,.opera,.greasy) h4::before{
+  width:16px;height:16px;flex:0 0 16px;background:var(--brand-logo) center/contain no-repeat;mask:none;
+}
+.project-statistics:not(:has([data-stat-state="missing"],.stat-unavailable)) .project-stat-legend{display:none}
+.project-stat-maps .project-figures{margin-block-start:12px}
