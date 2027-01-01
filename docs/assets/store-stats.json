@@ -1,10 +1,10 @@
 {
-  "checked_at": "2027-01-01T03:49:45Z",
+  "checked_at": "2027-01-01T04:04:26Z",
   "metrics": {
     "greasy": {
       "scripts": 50,
       "installs": 8,
-      "daily_installs": 7
+      "daily_installs": 5
     },
     "firefox": {
       "daily_users": 2,
@@ -37,14 +37,14 @@
     "opera": null
   },
   "source_checked_at": {
-    "greasy": "2027-01-01T03:49:45Z",
-    "firefox": "2027-01-01T03:49:45Z",
-    "edge": "2027-01-01T03:49:45Z",
-    "chrome": "2027-01-01T03:49:45Z",
-    "ytmh": "2027-01-01T03:49:45Z",
-    "userscripts": "2027-01-01T03:49:45Z",
-    "analytics": "2027-01-01T03:49:45Z",
-    "bio": "2027-01-01T03:49:45Z"
+    "greasy": "2027-01-01T04:04:26Z",
+    "firefox": "2027-01-01T04:04:26Z",
+    "edge": "2027-01-01T04:04:26Z",
+    "chrome": "2027-01-01T04:04:26Z",
+    "ytmh": "2027-01-01T04:04:26Z",
+    "userscripts": "2027-01-01T04:04:26Z",
+    "analytics": "2027-01-01T04:04:26Z",
+    "bio": "2027-01-01T04:04:26Z"
   },
   "stale_sources": [],
   "successful_sources": [
