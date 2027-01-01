@@ -135,3 +135,41 @@
   .project-stat-tamper .project-stat-row.github dl,.project-stat-speech .project-stat-row.github dl{gap:8px}
   .project-stat-maps .project-figures{gap:8px}
 }
+
+/* Use the same real brand artwork as the publication channels. */
+.project-statistics .project-stat-row.chrome{--brand-logo:url("/assets/store-brands/chrome.png")}
+.project-statistics .project-stat-row.firefox{--brand-logo:url("/assets/store-brands/firefox.png")}
+.project-statistics .project-stat-row.edge{--brand-logo:url("/assets/store-brands/edge.svg")}
+.project-statistics .project-stat-row.opera{--brand-logo:url("/assets/store-brands/opera.png")}
+.project-statistics .project-stat-row.greasy{--brand-logo:url("/assets/store-brands/greasyfork.png")}
+.project-statistics .project-stat-row:is(.chrome,.firefox,.edge,.opera,.greasy) h4::before{
+  width:16px;height:16px;flex:0 0 16px;background:var(--brand-logo) center/contain no-repeat;mask:none;
+}
+.project-statistics:not(:has([data-stat-state="missing"],.stat-unavailable)) .project-stat-legend{display:none}
+.project-stat-maps .project-figures{margin-block-start:12px}
+/* Distribution project selection: a fixed-size, in-card layer. */
+#distribution .distribution-choice{position:relative;min-width:0;display:block}
+#distribution .distribution-choice>summary{list-style:none;cursor:pointer;height:100%}
+#distribution .distribution-choice>summary::-webkit-details-marker{display:none}
+#distribution .distribution-choice>summary:focus-visible{outline:2px solid #ffc68c;outline-offset:3px}
+#distribution .distribution-choice[open]>summary{visibility:hidden}
+#distribution .distribution-choice-panel{position:absolute;inset:0;display:grid;grid-template-rows:1fr 1fr;align-items:stretch;gap:1px;border:1px solid #45617b;border-radius:14px;background:#142438;padding:4px 28px 4px 8px;overflow:auto}
+#distribution .distribution-choice-panel>a{display:flex;align-items:center;justify-content:space-between;gap:4px;color:#eaf4ff;font-size:11px;font-weight:700;line-height:1.2;padding:3px 6px;border-bottom:1px solid #344a62;overflow-wrap:anywhere;min-width:0}
+#distribution .distribution-choice-panel>a:last-child{border-bottom:0}
+#distribution .distribution-choice-panel>a:hover{color:var(--accent)}
+#distribution .distribution-choice-panel>a>span:last-child{color:var(--accent);flex:none}
+#distribution .distribution-choice-close{position:absolute;inset-inline-end:4px;inset-block-start:4px;min-width:24px;height:24px;display:grid;place-items:center;background:none;border:0;border-radius:5px;color:#d4e6f7;font-size:21px;line-height:1;cursor:pointer}
+#distribution .distribution-choice-close:focus-visible{outline:2px solid #ffc68c}
+#distribution .distribution-choice>summary.store small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#distribution .distribution-choice>summary.store>span:nth-child(2){min-width:0}
+#distribution .dev-package{position:relative}
+#distribution .dev-choice{position:static}
+#distribution .dev-choice>summary{height:auto;min-height:48px}
+#distribution .dev-choice .distribution-choice-panel{padding:10px 34px 10px 15px}
+#distribution .dev-choice .distribution-choice-panel>a{font-size:14px}
+/* The brand logo and title share one real anchor when a destination exists. */
+.project-statistics .project-stat-row:is(.chrome,.firefox,.edge,.opera,.greasy) h4:has(a)::before{display:none}
+.project-statistics .project-stat-row:is(.chrome,.firefox,.edge,.opera,.greasy) h4>a{display:inline-flex;align-items:center;gap:6px;max-width:100%}
+.project-statistics .project-stat-row:is(.chrome,.firefox,.edge,.opera,.greasy) h4>a::before{
+  content:"";display:block;width:16px;height:16px;flex:0 0 16px;background:var(--brand-logo) center/contain no-repeat;
+}

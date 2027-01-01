@@ -1,5 +1,5 @@
 {
   "firefox": null,
-  "edge": null,
-  "chrome": null
+  "edge": {"owner": "efem360", "crx_id": "ddppenlcdmkjojmkmgdhlnoohjgogmnh"},
+  "chrome": {"owner": "efem360", "asset_prefix": "google-master-hub-"}
 }

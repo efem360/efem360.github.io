@@ -43,6 +43,27 @@
     close.addEventListener('click',()=>{disclosure.open=false;sync()});
     disclosure.addEventListener('keydown',event=>{if(event.key==='Escape'&&disclosure.open){event.preventDefault();disclosure.open=false;sync()}});
   }
+  // Publication channels use native in-card disclosures with independent links.
+  for(const disclosure of document.querySelectorAll('.distribution-choice')){
+    const summary=disclosure.querySelector('summary'),close=disclosure.querySelector('.distribution-choice-close');
+    if(!summary||!close)continue;
+    const subtitle=summary.querySelector('small');
+    const projectLabel=document.querySelector('label[for="collab-project"]')?.textContent.trim();
+    const options=disclosure.querySelectorAll('.distribution-choice-panel>a').length;
+    if(subtitle&&projectLabel&&options)subtitle.textContent=projectLabel+' · '+new Intl.NumberFormat(document.documentElement.lang||'en').format(options);
+    let wasOpen=false;
+    const sync=()=>{
+      if(disclosure.open===wasOpen)return;
+      wasOpen=disclosure.open;
+      summary.setAttribute('aria-expanded',String(wasOpen));
+      if(wasOpen){summary.tabIndex=-1;close.focus({preventScroll:true})}
+      else{summary.removeAttribute('tabindex');summary.focus({preventScroll:true})}
+    };
+    const dismiss=()=>{disclosure.open=false;sync()};
+    disclosure.addEventListener('toggle',sync);
+    close.addEventListener('click',dismiss);
+    disclosure.addEventListener('keydown',event=>{if(event.key==='Escape'&&disclosure.open){event.preventDefault();dismiss()}});
+  }
   // Unavailable is not zero. Normalize placeholders even before the first fetch.
   for(const missing of scoped('[data-stat-state="missing"],.stat-unavailable')){
     missing.textContent='—';missing.setAttribute('aria-label',unavailable);missing.title=unavailable;
