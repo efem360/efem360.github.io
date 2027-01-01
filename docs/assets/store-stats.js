@@ -47,6 +47,10 @@
   for(const disclosure of document.querySelectorAll('.distribution-choice')){
     const summary=disclosure.querySelector('summary'),close=disclosure.querySelector('.distribution-choice-close');
     if(!summary||!close)continue;
+    const subtitle=summary.querySelector('small');
+    const projectLabel=document.querySelector('label[for="collab-project"]')?.textContent.trim();
+    const options=disclosure.querySelectorAll('.distribution-choice-panel>a').length;
+    if(subtitle&&projectLabel&&options)subtitle.textContent=projectLabel+' · '+new Intl.NumberFormat(document.documentElement.lang||'en').format(options);
     let wasOpen=false;
     const sync=()=>{
       if(disclosure.open===wasOpen)return;
