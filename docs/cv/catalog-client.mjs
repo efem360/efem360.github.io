@@ -138,6 +138,16 @@ export async function loadOpeningPage(base,id,requestedPage=1){
  const manifest=await loadManifest(base,id),index=Math.min(manifest.pages,requested)-1;
  return {manifest,page:await loadPage(base,id,index+1),index};
 }
+// A compact preview needs only the first raster and its protected geometry.
+export async function loadDocumentPreview(base,id){
+ if(!safeId(id))throw Error("Invalid source");
+ let packed;
+ try{packed=await getJSON(endpoint(base,"preview",{id}),17*1024*1024)}
+ catch(err){if(err?.message==="Protected API unavailable")return loadOpeningPage(base,id,1);throw err}
+ if(!onlyKeys(packed,["ok","manifest","mime","data"])||
+    !onlyKeys(packed.manifest,["pages","width","height"]))throw Error("Invalid protected preview");
+ return {manifest:checkedManifest(packed.manifest),page:rasterBlob(packed),index:0};
+}
 export async function loadBadges(config){return getJSON(endpoint(apiBase(config),"badges"))}
 export function genericRoute(person,lang){const p=safePerson(person),l=safeLang(lang);if(!p||!l)throw Error("Invalid route");return "/cv/?person="+encodeURIComponent(p)+"&lang="+encodeURIComponent(l)}
 export function routeFor(person,lang,legacy=false){const p=safePerson(person),l=safeLang(lang);return legacy&&p===DEFAULT_PERSON&&["tr","en"].includes(l)?"/cv/"+l+"/":genericRoute(p,l)}

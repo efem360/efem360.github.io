@@ -24,6 +24,7 @@ function selectors(rows,current,target){target.replaceChildren();const people=ne
 (async()=>{
  showState(messages.load,true);
  let provider;
+ const assetResults=Promise.allSettled([script("vendor/page-flip.2.0.7.min.js"),script("vendor/qrcode.js")]);
  try{
   const config=await fetch(new URL("sources.json",base),{cache:"no-store",credentials:"omit"});if(!config.ok)throw Error("Config unavailable");
   const configData=await config.json();
@@ -35,7 +36,8 @@ function selectors(rows,current,target){target.replaceChildren();const people=ne
   const deep=location.hash.match(/^#page=([1-9][0-9]*)$/),requestedPage=deep?Number(deep[1]):1;
   // Fetch every validated page before exposing the book. All blob URLs are in
   // session memory, not persistent browser storage or public Drive links.
-  const [sessionResult,...assets]=await Promise.allSettled([loadDocumentSession(catalog.base,row.id,requestedPage,{preparedBundle:opened?.packed||null,bundleEnabled:opened?.mode!=="individual"&&configData.documentBundleEnabled===true}),script("vendor/page-flip.2.0.7.min.js"),script("vendor/qrcode.js")]);
+  const [sessionResult]=await Promise.allSettled([loadDocumentSession(catalog.base,row.id,requestedPage,{preparedBundle:opened?.packed||null,bundleEnabled:opened?.mode!=="individual"&&configData.documentBundleEnabled===true})]);
+  const assets=await assetResults;
   if(sessionResult.status!=="fulfilled")throw sessionResult.reason;
   provider=sessionResult.value;
   const failedAsset=assets.find(result=>result.status==="rejected");if(failedAsset)throw failedAsset.reason;

@@ -29,11 +29,11 @@ console.log('PASS: verified historical dates, exact level matching, new source d
 assert.doesNotMatch(source,/demo-icon\.svg/);
 assert.match(source,/document-icon\.svg/);
 assert.match(source,/im\.hidden=true;loader=make\("div","verified-document-loading"\)/);
-assert.match(source,/Promise\.all\(\[client\.loadManifest\(record\.base,record\.id\),client\.loadPage\(record\.base,record\.id,1\)\]\)/);
+assert.match(source,/client\.loadDocumentPreview\(record\.base,record\.id\)/);
 assert.match(source,/im\.onload=\(\)=>\{if\(opened!==token\|\|current!==seq\)return;loader\.hidden=true;im\.hidden=false/);
 const css=fs.readFileSync(new URL('../../docs/assets/badges.css',import.meta.url),'utf8');
 assert.match(css,/\.verified-document-preview\[hidden\],\.verified-document-loading\[hidden\]\{display:none!important\}/);
-console.log('PASS: normal document icon, hidden image during loading, concurrent first-page request and accessible loading surface');
+console.log('PASS: normal document icon, hidden image during loading, combined first-page request and accessible loading surface');
 assert.match(source,/docLoaded=false/);
 assert.match(source,/if\(!docLoaded&&!docError\)/);
 assert.match(source,/for\(let i=0;i<3;i\+\+\)/);

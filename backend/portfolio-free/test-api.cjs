@@ -3,6 +3,7 @@ const props=new Map(),nonces=new Map();
 const O={getProperty:k=>props.get(k),getProperties:()=>Object.fromEntries(props),setProperty:(k,v)=>props.set(k,v),deleteProperty:k=>props.delete(k)};
 const sandbox={Utilities:{DigestAlgorithm:{SHA_256:'sha'},Charset:{UTF_8:'utf8'},computeDigest:(_,s)=>[...crypto.createHash('sha256').update(s).digest()],computeHmacSha256Signature:(s,k)=>[...crypto.createHmac('sha256',k).update(s).digest()]},PropertiesService:{getScriptProperties:()=>O},ContentService:{MimeType:{JSON:'json'},createTextOutput:s=>({setMimeType:()=>JSON.parse(s)})},LockService:{getScriptLock:()=>({tryLock:()=>true,releaseLock(){}})},CacheService:{getScriptCache:()=>({get:k=>nonces.get(k),put:(k,v)=>nonces.set(k,v)})},console};
 vm.createContext(sandbox);vm.runInContext(fs.readFileSync(__dirname+'/Code.gs','utf8'),sandbox);
+const originalListActive=sandbox.listActive;
 const link='https://drive.google.com/file/d/TESTonly1234567890123/view?usp=sharing';
 const second='https://drive.google.com/file/d/TESTonly1234567890124/view';
 const cv=['tr','Test CV',link,true,'kemal','Test name',''],doc=['Test document',second,true,'','Description'];
@@ -86,7 +87,7 @@ console.log('PASS: verified badge dates retain only same-tier history; invalid a
  const ready={folder,version,pages:3,width:1000,height:1400};
  const raster=n=>Buffer.from('RIFF1234WEBP'+n);
  let catalogueReads=0,rechecks=0,pageReads=0,active=[source,another,certificate],sourceActive=true,changedReady=false,oversize=false,badPage=false,badFolder=false;
- sandbox.listActive=()=>{catalogueReads++;return active};
+ sandbox.listActive=kind=>{catalogueReads++;assert.equal(kind,"cv");return active.filter(r=>r.kind==="cv")};
  sandbox.activeSource=(requested,ver)=>{rechecks++;if(requested!==id||ver!==version||!sourceActive)throw Error('inactive');return source};
  sandbox.manifest=()=>ready;
  sandbox.readReady=()=>changedReady?{...ready,folder:'changed-folder'}:ready;
@@ -97,7 +98,7 @@ console.log('PASS: verified badge dates retain only same-tier history; invalid a
  const result=open();
  assert.equal(result.ok,true);assert.equal(result.mode,'bundle');assert.equal(result.id,id);
  assert.equal(catalogueReads,1);assert.equal(rechecks,1);assert.equal(pageReads,3);
- assert.equal(result.catalog.schemaVersion,3);assert.equal(result.catalog.cvs.length,2);assert.equal(result.catalog.certificates.length,1);
+ assert.equal(result.catalog.schemaVersion,3);assert.equal(result.catalog.cvs.length,2);assert.equal(result.catalog.certificates.length,0);
  assert.equal(result.catalog.cvs[0].description,'[link]');
  for(let i=0;i<result.pages.length;i++)assert(Buffer.from(result.pages[i].data,'base64').equals(raster(i+1)));
  const serialized=JSON.stringify(result);
@@ -129,3 +130,61 @@ assert.equal(sandbox.publicCatalogue([source]).certificates[0].icon,undefined);
 assert.equal(institution.has('Not public'),false);
 assert.equal(sandbox.registryRows([['1','A','x',true],['1','B','x',true]]).size,0);
 console.log('PASS: named registry, published only, duplicate codes excluded, no legacy changes');
+
+// Performance gates: fresh metadata only; reject revoked/public/invalid files;
+// a batch parser failure falls back to the original DriveApp checks.
+{
+ const privatePermissions=[{type:'user',role:'owner'},{type:'user',role:'reader'}];
+ const input=Array.from({length:61},(_,i)=>({...rows([cv],[])[0],id:('0'.repeat(30)+i.toString(16).padStart(2,'0')),link:{file:'fixture-only-file-'+i},kind:i<2?'cv':'document'}));
+ const sample=r=>({id:r.link.file,ownedByMe:true,trashed:false,mimeType:'application/pdf',size:'12345',modifiedTime:'2027-01-01T01:02:03.456Z',permissions:privatePermissions});
+ let batchCalls=0,directCalls=0,requestedKind;
+ sandbox.rows=kind=>{requestedKind=kind;return input.filter(r=>!kind||r.kind===kind)};
+ sandbox.resolve=row=>{directCalls++;return {...row,mime:'application/pdf',version:'a'.repeat(24)}};
+ sandbox.ScriptApp={getOAuthToken:()=> 'fixture-token'};
+ sandbox.Utilities.getUuid=()=> 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
+ const pack=(items,boundary='batch_test')=>items.map(([idx,status,meta])=>['--'+boundary,'Content-Type: application/http','Content-ID: <response-p'+idx+'>','','HTTP/1.1 '+status+' OK','Content-Type: application/json','',JSON.stringify(meta),''].join('\r\n')).join('')+'--'+boundary+'--\r\n';
+ sandbox.UrlFetchApp={fetch:(url,opts)=>{
+  batchCalls++;assert.equal(url,'https://www.googleapis.com/batch/drive/v3');assert.equal(opts.followRedirects,false);
+  assert.equal(opts.headers.Authorization,'Bearer fixture-token');
+  const ids=[...opts.payload.matchAll(/GET \/drive\/v3\/files\/([^?]+)\?/g)].map(x=>decodeURIComponent(x[1]));
+  assert.equal(ids.length,61);assert(!opts.payload.includes('alt=media'));
+  const parts=ids.map((id,i)=>[i,200,sample({link:{file:id}})]);
+  return {getResponseCode:()=>200,getAllHeaders:()=>({'Content-Type':'multipart/mixed; boundary="batch_test"'}),getContentText:()=>pack(parts)};
+ }};
+ const data=sandbox.batchCatalogue();assert.equal(data.length,61);assert.equal(batchCalls,1);assert.equal(directCalls,0);
+ assert.equal(data[0].version,sandbox.digest(input[0].link.file+':'+Date.parse(sample(input[0]).modifiedTime)+':12345').slice(0,24));
+ const small=originalListActive('cv');assert.equal(requestedKind,'cv');assert.equal(small.length,2);assert.equal(directCalls,2);
+ assert.equal(sandbox.metadataRow(input[0],{...sample(input[0]),permissions:[...privatePermissions,{type:'anyone',role:'reader'}]}),null);
+ assert.equal(sandbox.metadataRow(input[0],{...sample(input[0]),permissions:[...privatePermissions,{type:'domain',role:'reader'}]}),null);
+ assert.equal(sandbox.metadataRow(input[0],{...sample(input[0]),trashed:true}),null);
+ assert.equal(sandbox.metadataRow(input[0],{...sample(input[0]),ownedByMe:false}),undefined);
+ assert.equal(sandbox.metadataRow(input[0],{...sample(input[0]),id:'different'}),undefined);
+ assert.equal(sandbox.metadataRow(input[0],{...sample(input[0]),permissions:[]}),undefined);
+ const parsed=sandbox.parseMetadataBatch('multipart/mixed; boundary=batch_test',pack([[1,404,{}],[0,200,sample(input[0])]]),2);
+ assert.equal(parsed[0].status,200);assert.equal(parsed[1].status,404);
+ assert.throws(()=>sandbox.parseMetadataBatch('multipart/mixed; boundary=batch_test',pack([[0,200,{}],[0,200,{}]]),2));
+ assert.throws(()=>sandbox.parseMetadataBatch('application/json','{}',1));
+ sandbox.UrlFetchApp.fetch=()=>({getResponseCode:()=>403});
+ directCalls=0;assert.equal(sandbox.batchCatalogue().length,61);assert.equal(directCalls,61);
+}
+console.log('PASS: CV scope 2/61; fresh 61-file metadata in one batch; fail-closed sharing, mismatched IDs, duplicate/incomplete/disabled API fallback');
+
+// One preview request, not two; retain the same source, folder, byte and
+// version checks before returning anything.
+{
+ const id='f'.repeat(32),version='b'.repeat(24),folder='fixture-folder',source={id,version,kind:'document'};
+ const ready={folder,version,pages:3,width:1000,height:1400};
+ let checks=0,revoked=false,changed=false,bad=false;
+ sandbox.activeSource=(requested,ver,kind)=>{assert.equal(requested,id);assert.equal(kind,'document');checks++;if(ver&&revoked)throw Error('revoked');return source};
+ sandbox.manifest=()=>ready;
+ sandbox.checkedFolder=()=>({getName:()=> 'pv-'+id+'-'+version+'-'+'a'.repeat(24)});
+ sandbox.readReady=()=>changed?{...ready,folder:'changed'}:ready;
+ sandbox.singleFile=(_,name)=>{assert.equal(name,'page-0001.webp');return {getSize:()=>15,getMimeType:()=> 'image/webp',getBlob:()=>({getBytes:()=>[...Buffer.from(bad?'%PDF-1.7':'RIFF1234WEBPabc')]})}};
+ sandbox.Utilities.base64Encode=bytes=>Buffer.from(bytes).toString('base64');
+ const get=()=>sandbox.doGet({parameter:{op:'preview',id}});
+ const result=get();assert.equal(result.ok,true);assert.equal(result.manifest.pages,3);assert.equal(checks,2);assert(!JSON.stringify(result).includes(folder));
+ revoked=true;assert.equal(get().ok,false);revoked=false;
+ changed=true;assert.equal(get().ok,false);changed=false;
+ bad=true;assert.equal(get().ok,false);
+}
+console.log('PASS: one combined preview, no private metadata; revocation, render change and invalid image rejected');

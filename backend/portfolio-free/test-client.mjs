@@ -97,3 +97,17 @@ assert.equal(safeInstitutionIcon({code:'1',src:'https://drive.google.com/private
 assert.equal(safeInstitutionIcon({code:'1',src:'data:image/svg+xml;base64,AAAA'}),null);
 assert.deepEqual(safeInstitutionIcon({code:'other-2'}),{code:'other-2'});
 console.log('PASS: named institutional icon paths, safe logo content, generic choices');
+
+{
+ const {loadDocumentPreview}=await import('../../docs/cv/catalog-client.mjs');
+ const exact={...image,manifest:{pages:3,width:1000,height:1400}};
+ let calls=[];globalThis.fetch=async url=>{calls.push(new URL(url).searchParams.get('op'));return response(exact)};
+ assert.equal((await loadDocumentPreview(endpoint,id)).manifest.pages,3);assert.deepEqual(calls,['preview']);
+ calls=[];globalThis.fetch=async url=>{const op=new URL(url).searchParams.get('op');calls.push(op);return response(op==='preview'?{ok:false}:op==='manifest'?manifest:image)};
+ assert.equal((await loadDocumentPreview(endpoint,id)).page.type,'image/webp');assert.deepEqual(calls,['preview','manifest','page']);
+ calls=[];globalThis.fetch=async url=>{calls.push(new URL(url).searchParams.get('op'));return response({...exact,fileId:'private'})};
+ await assert.rejects(()=>loadDocumentPreview(endpoint,id));assert.deepEqual(calls,['preview']);
+ globalThis.fetch=async()=>response({...exact,data:btoa('%PDF-1.7')});
+ await assert.rejects(()=>loadDocumentPreview(endpoint,id));
+}
+console.log('PASS: combined preview request, compatible fallback, strict schema and raster validation');

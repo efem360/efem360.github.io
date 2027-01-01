@@ -34,3 +34,10 @@ Linki silmek, satırı silmek veya tiki kaldırmak kaydı bir sonraki katalog/ö
 ### Belge kategorisi ve kurum ikonları
 
 Belgeler tablosundaki F sütunu (Belge kategorisi) PDF/image biçiminden bağımsızdır; G sütununda kurum adı veya üç hazır "Diğer" tasarımından biri seçilir. Kurum İkonları tablosunda benzersiz bir kod ve kurum adı, logo bağlantısı ve Yayınla onayı tutulur. Önceden hazırlanmış kurum logoları yerel 96×96 WebP dosyalarıdır. Yeni kurum için yalnızca yayınlanması onaylanan 16 KB altı PNG/WebP logo dosyasının Drive bağlantısı kullanılabilir; katalog logo verisini kısa süreli önbellekte tutar, herkese açık PDF/Drive bağlantısı oluşturmaz. Logo yoksa kategori ikonu gösterilir. İSGGM, resmî bakanlık amblemi ve ayrı İSGGM etiketiyle ayırt edilir. Görülmüş belge halkası yalnızca yüklenen ve gerçekten çözümlenen önizlemeler için tarayıcının yerel belleğinde tutulur, sunucuya gönderilmez.
+
+
+## Yükleme performansı (mevcut dağıtımın güncellenmesi)
+- CV açılışı yalnız CV satırlarını ve ilgili özel kaynakları kontrol eder; belge vitrini başlıkları/ikonları CV açılışını engellemez. Tam kalite WebP, kitap görünümü ve tüm sayfaları açılıştan önce yükleyen mevcut davranış korunur.
+- Belge kataloğunda mevcut satırlar her istekte yeniden okunur; Drive API v3 destekliyorsa en fazla 80 dosyanın metaverisi tek toplu HTTPS çağrısında doğrulanır. Yanıt uygun değilse mevcut DriveApp denetimine geri dönülür; izin kararı önbelleğe alınmaz. PDF ve WebP dosyaları toplu istemde çekilmez. DriveApp ile gerçek kaynak ve sürüm kontrolü her önizleme/işçi isteğinde korunur.
+- Belge balonu yeni `preview` işlemiyle manifest ve ilk WebP'yi tek istekte alır. Eski dağıtımda önceki çift istekle çalışır. Kaynağın kaldırılması, izin veya sürüm değişikliği ve geçersiz WebP yayımlanmaz.
+- Güncellemeyi yayınlamadan önce mevcut Apps Script sürümünü kaydedin, ayrı test dağıtımında anonim CV/59 belge kataloğu ve ilk belge ölçümlerini tekrar gerçekleştirin. Drive API kapalıysa mevcut yol çalışır; yalnızca doğrulanmış ücretsiz API ve mevcut kapsamlar kullanılmalıdır. Sonuçlar iyileşmeden canlı dağıtım değiştirilmez.

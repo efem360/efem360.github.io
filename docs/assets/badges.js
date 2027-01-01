@@ -103,7 +103,7 @@ const previewError=previewErrors[lang]||previewErrors[location.pathname.split("/
 async function configAndClient(){
  const r=await fetch("/cv/sources.json",{cache:"no-store",credentials:"omit"});
  if(!r.ok)throw Error("Config unavailable");
- return {config:await r.json(),client:await import("/cv/catalog-client.mjs?v=doccategories1")};
+ return {config:await r.json(),client:await import("/cv/catalog-client.mjs?v=previewperf1")};
 }
 async function refreshDocuments(){
  if(active!=="documents"||docLoading)return;docLoading=true;if(!docLoaded||docError){docError=false;render()}
@@ -129,7 +129,7 @@ async function refreshBadges(){
  }catch{/* preserve the last verified display on temporary upstream failure */}finally{badgeLoading=false}
 }
 async function previewBlob(record,n=1){
- const {loadPage}=await import("/cv/catalog-client.mjs?v=doccategories1");
+ const {loadPage}=await import("/cv/catalog-client.mjs?v=previewperf1");
  return loadPage(record.base,record.id,n);
 }
 const make=(tag,cls,txt)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(txt)e.textContent=txt;return e};
@@ -201,9 +201,9 @@ function open(button,record,sticky=false){
     im.onerror=()=>{if(opened===token&&current===seq)fail()};im.src=token.objectURL;
    }catch{if(opened===token&&current===seq)fail()}
   };
-  // Fetch the validated manifest and first protected WebP simultaneously.
-  // This is faster for previews than collecting a whole multi-page bundle.
-  import("/cv/catalog-client.mjs?v=doccategories1").then(client=>Promise.all([client.loadManifest(record.base,record.id),client.loadPage(record.base,record.id,1)])).then(([m,first])=>{
+  // Fetch the validated manifest and only the first protected WebP together.
+  // Older deployments fall back to parallel manifest/page requests.
+  import("/cv/catalog-client.mjs?v=previewperf1").then(client=>client.loadDocumentPreview(record.base,record.id)).then(({manifest:m,page:first})=>{
    if(opened!==token)return;total=m.pages;
    if(total>1){
     const nav=make("div","verified-badge-popover-description");const prev=make("button","","‹"),next=make("button","","›"),status=make("span","","1 / "+total);

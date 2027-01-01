@@ -48,10 +48,10 @@ function parseRows(cvs,docs){
  }
  return out.filter(([key])=>seen[key]===1).map(([,r])=>r);
 }
-function rows(){
- const ss=SpreadsheetApp.openById(sheetId()),cv=ss.getSheetByName('CV'),docs=ss.getSheetByName('Belgeler');
- if(!cv||!docs)throw Error('sheets');
- return parseRows(sheetRows(cv,Math.min(7,cv.getMaxColumns())),sheetRows(docs,Math.min(7,docs.getMaxColumns())));
+function rows(kind){
+ const ss=SpreadsheetApp.openById(sheetId()),cv=kind==='document'?null:ss.getSheetByName('CV'),docs=kind==='cv'?null:ss.getSheetByName('Belgeler');
+ if((kind!=='document'&&!cv)||(kind!=='cv'&&!docs))throw Error('sheets');
+ return parseRows(cv?sheetRows(cv,Math.min(7,cv.getMaxColumns())):[],docs?sheetRows(docs,Math.min(7,docs.getMaxColumns())):[]);
 }
 function resolve(row){
  const f=row.link.key?DriveApp.getFileByIdAndResourceKey(row.link.file,row.link.key):DriveApp.getFileById(row.link.file);
@@ -61,15 +61,91 @@ function resolve(row){
  if(row.want==='pdf'?mime!=='application/pdf':row.want==='image'?!image:!image&&mime!=='application/pdf')throw Error('type');
  return {...row,f,mime,version:digest(row.link.file+':'+f.getLastUpdated().getTime()+':'+size).slice(0,24)};
 }
-function activeSource(id,ver){
+function activeSource(id,ver,kind){
  if(!validId(id))throw Error('id');
- const row=rows().find(x=>x.id===id);if(!row)throw Error('inactive');
+ const row=rows(kind).find(x=>x.id===id);if(!row)throw Error('inactive');
  const r=resolve(row);if(ver&&r.version!==ver)throw Error('changed');
  return r;
 }
-function listActive(){
- const out=[];for(const r of rows()){try{out.push(resolve(r))}catch(_){}}
+function listActive(kind){
+ const out=[];for(const r of rows(kind)){try{out.push(resolve(r))}catch(_){}}
  return out;
+}
+// Metadata-only acceleration for the catalogue. No caching of permission
+// decisions: each request reads current sheet rows and fresh Drive metadata.
+// The original DriveApp checks remain authoritative for every raster/worker.
+function batchCatalogue(kind){
+ const requested=rows(kind);
+ const direct=row=>{try{return resolve(row)}catch(_){return null}};
+ if(requested.length<8)return requested.map(direct).filter(Boolean);
+ let token;
+ try{token=ScriptApp.getOAuthToken()}catch(_){return requested.map(direct).filter(Boolean)}
+ const out=[];
+ for(let i=0;i<requested.length;i+=80){
+  const chunk=requested.slice(i,i+80);let responses;
+  try{responses=driveMetadataBatch(chunk,token)}catch(_){return out.concat(requested.slice(i).map(direct).filter(Boolean))}
+  for(let j=0;j<chunk.length;j++){
+   const row=chunk[j];let result;
+   try{if(responses[j]?.status===200)result=metadataRow(row,responses[j].data)}catch(_){}
+   // Unknown or incomplete fields, non-owner items, and per-file errors are
+   // checked by the original implementation, never guessed as public-ready.
+   if(result===undefined)result=direct(row);
+   if(result)out.push(result);
+  }
+ }
+ return out;
+}
+// Google Drive batch is one HTTP request (up to 100 metadata operations).
+// No document bytes are sent or fetched here. Keep the original file access
+// check as the fallback if the Drive API is disabled or the response is invalid.
+function driveMetadataBatch(chunk,token){
+ const fields='id,ownedByMe,trashed,mimeType,size,modifiedTime,permissions(type,role,view)';
+ const boundary='portfolio_'+Utilities.getUuid().replace(/-/g,'');
+ const body=chunk.map((r,i)=>[
+  '--'+boundary,'Content-Type: application/http','Content-ID: <p'+i+'>','',
+  'GET /drive/v3/files/'+encodeURIComponent(r.link.file)+'?fields='+encodeURIComponent(fields)+' HTTP/1.1',
+  ...(r.link.key?['X-Goog-Drive-Resource-Keys: '+r.link.file+'/'+r.link.key]:[]),'',''
+ ].join('\r\n')).join('')+'--'+boundary+'--\r\n';
+ const response=UrlFetchApp.fetch('https://www.googleapis.com/batch/drive/v3',{
+  method:'post',contentType:'multipart/mixed; boundary='+boundary,payload:body,
+  headers:{Authorization:'Bearer '+token},muteHttpExceptions:true,followRedirects:false
+ });
+ if(response.getResponseCode()!==200)throw Error('metadata unavailable');
+ const headers=response.getAllHeaders(),key=Object.keys(headers).find(k=>k.toLowerCase()==='content-type');
+ return parseMetadataBatch(String(headers[key]||''),response.getContentText(),chunk.length);
+}
+function parseMetadataBatch(type,body,count){
+ const m=type.match(/^multipart\/mixed\s*;[^\r\n]*boundary=(?:"([A-Za-z0-9_.-]+)"|([A-Za-z0-9_.-]+))/i);
+ if(!m||body.length>2000000)throw Error('batch format');
+ const boundary=m[1]||m[2],parts=body.replace(/\r\n/g,'\n').split('\n--'+boundary);
+ // The first boundary may be at the beginning rather than after a newline.
+ const first=parts[0];if(first.startsWith('--'+boundary+'\n'))parts[0]=first.slice(boundary.length+2);
+ else if(first.trim()!=='')throw Error('batch preamble');
+ const result=new Array(count);
+ for(let part of parts){
+  part=part.trim();if(!part||part==='--')continue;
+  const divider=part.indexOf('\n\n');if(divider<0)throw Error('batch part');
+  const head=part.slice(0,divider),id=head.match(/^Content-ID:\s*<response-p(\d+)>\s*$/im);
+  if(!id)throw Error('batch id');
+  const index=Number(id[1]);if(index<0||index>=count||result[index])throw Error('batch order');
+  const rest=part.slice(divider+2),sep=rest.indexOf('\n\n'),status=rest.match(/^HTTP\/1\.[01] (\d{3})(?: |\n)/);
+  if(sep<0||!status)throw Error('batch response');
+  result[index]={status:Number(status[1]),data:Number(status[1])===200?JSON.parse(rest.slice(sep+2)):null};
+ }
+ if(result.filter(Boolean).length!==count)throw Error('batch incomplete');
+ return result;
+}
+function metadataRow(row,m){
+ // Only an authoritative owner response with complete permissions is usable.
+ if(!m||m.id!==row.link.file||m.ownedByMe!==true||typeof m.trashed!=='boolean'||!Array.isArray(m.permissions)||
+    !m.permissions.some(p=>p.type==='user'&&p.role==='owner')||
+    m.permissions.some(p=>!['user','group','domain','anyone'].includes(p.type)||typeof p.role!=='string'))return undefined;
+ if(m.trashed||m.permissions.some(p=>['domain','anyone'].includes(p.type)||p.view==='published'))return null;
+ const size=Number(m.size),updated=Date.parse(m.modifiedTime),mime=m.mimeType;
+ if(!Number.isSafeInteger(size)||!Number.isFinite(updated)||typeof mime!=='string')return undefined;
+ const image=['image/png','image/jpeg','image/webp'].includes(mime);
+ if(size<1||size>MAX_BYTES||(row.want==='pdf'?mime!=='application/pdf':row.want==='image'?!image:!image&&mime!=='application/pdf'))return null;
+ return {...row,mime,version:digest(row.link.file+':'+updated+':'+size).slice(0,24)};
 }
 function privateRoot(){
  const id=P().getProperty('PORTFOLIO_CACHE_FOLDER_ID');if(!id)throw Error('configuration');
@@ -195,12 +271,12 @@ function publicCatalogue(all,withCategories=false,registry=new Map()){
   return row;
  })};
 }
-function activeCatalogue(){const all=listActive();if(all.some(pending))dispatch('render');return all}
+function activeCatalogue(kind,batched=false){const all=batched?batchCatalogue(kind):listActive(kind);if(all.some(pending))dispatch('render');return all}
 function bundleData(r,m,f){
  if(!f.getName().startsWith('pv-'+r.id+'-'+r.version+'-'))throw Error('folder mismatch');
  const meta={pages:m.pages,width:m.width,height:m.height};
  const check=()=>{
-  activeSource(r.id,r.version); // source still active and unchanged
+  activeSource(r.id,r.version,r.kind); // source still active and unchanged
   const ready=readReady(r.id);
   if(!ready||ready.version!==r.version||ready.folder!==m.folder)throw Error('render changed');
  };
@@ -227,7 +303,8 @@ function bundleData(r,m,f){
 function openDocument(q){
  // Canonical route identifiers only (client normalizes language aliases).
  if(typeof q.personId!=='string'||!/^[a-z0-9][a-z0-9-]{0,39}$/.test(q.personId)||typeof q.lang!=='string'||!/^[a-z]{2,3}(?:-[a-z0-9]{2,8}){0,2}$/.test(q.lang))throw Error('route');
- const all=activeCatalogue(),catalog=publicCatalogue(all);
+ // CV reader only uses CV routes. Do not validate unrelated certificates on its critical path.
+ const all=activeCatalogue('cv'),catalog=publicCatalogue(all.filter(r=>r.kind==='cv'));
  // Match the client's existing catalogue limits; the combined response is bounded.
  if(catalog.cvs.length>500||catalog.certificates.length>500||JSON.stringify(catalog).length>2000000)throw Error('catalogue limit');
  const matches=all.filter(r=>r.kind==='cv'&&r.personId===q.personId&&r.language===q.lang);
@@ -241,18 +318,21 @@ function openDocument(q){
 function doGet(e){
  try{
   const q=e&&e.parameter||{},op=q.op||'catalog';
-  if(op==='catalog')return json({ok:true,...publicCatalogue(activeCatalogue(),q.documentCategories==='1',q.documentCategories==='1'?institutionRegistry():new Map())});
+  if(op==='catalog')return json({ok:true,...publicCatalogue(activeCatalogue(undefined,true),q.documentCategories==='1',q.documentCategories==='1'?institutionRegistry():new Map())});
   if(op==='badges'){if(badgeDue())dispatch('badges');return json({ok:true,...badgeData()})}
   if(op==='open')return json({ok:true,...openDocument(q)});
-  if(!['manifest','page','bundle'].includes(op))return fail();
-  const r=activeSource(q.id),m=manifest(r),f=checkedFolder(m.folder);
+  if(!['manifest','page','bundle','preview'].includes(op))return fail();
+  const kind=op==='preview'?'document':undefined;
+  const r=activeSource(q.id,undefined,kind),m=manifest(r),f=checkedFolder(m.folder);
+  if(!f.getName().startsWith('pv-'+r.id+'-'+r.version+'-'))return fail();
   if(op==='manifest')return json({ok:true,pages:m.pages,width:m.width,height:m.height});
   if(op==='bundle')return json({ok:true,...bundleData(r,m,f)});
-  const n=Number(q.n);if(!Number.isInteger(n)||n<1||n>m.pages)return fail();
+  const n=op==='preview'?1:Number(q.n);if(!Number.isInteger(n)||n<1||n>m.pages)return fail();
   const image=singleFile(f,pageName(n));if(image.getMimeType()!=='image/webp'||image.getSize()>12*1024*1024)return fail();
   const bytes=image.getBlob().getBytes();if(!webp(bytes))return fail();
-  activeSource(q.id,r.version); // recheck active state and source version just before return
-  return json({ok:true,mime:'image/webp',data:Utilities.base64Encode(bytes)});
+  activeSource(q.id,r.version,kind); // recheck active state and source version just before return
+  const ready=readReady(r.id);if(!ready||ready.version!==r.version||ready.folder!==m.folder)return fail();
+  return json({ok:true,...(op==='preview'?{manifest:{pages:m.pages,width:m.width,height:m.height}}:{}),mime:'image/webp',data:Utilities.base64Encode(bytes)});
  }catch(_){return fail()}
 }
 function constantEqual(a,b){if(typeof a!=='string'||typeof b!=='string'||a.length!==b.length)return false;let diff=0;for(let i=0;i<a.length;i++)diff|=a.charCodeAt(i)^b.charCodeAt(i);return diff===0}
