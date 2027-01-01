@@ -48,18 +48,39 @@ export function pageURL(base,id,n){
  if(!safeId(id)||!Number.isInteger(n)||n<1||n>1000)throw Error("Invalid protected page");
  return endpoint(base,"page",{id,n});
 }
-export async function loadManifest(base,id){
- if(!safeId(id))throw Error("Invalid source");
- const m=await getJSON(endpoint(base,"manifest",{id}),4000);
- if(!Number.isInteger(m.pages)||m.pages<1||m.pages>1000||!Number.isInteger(m.width)||!Number.isInteger(m.height)||m.width<1||m.height<1||m.width*m.height>12500000)throw Error("Invalid dimensions");
+function checkedManifest(m){
+ if(!m||!Number.isInteger(m.pages)||m.pages<1||m.pages>1000||!Number.isInteger(m.width)||!Number.isInteger(m.height)||m.width<1||m.height<1||m.width*m.height>12500000)throw Error("Invalid dimensions");
  return {pages:m.pages,width:m.width,height:m.height};
 }
-export async function loadPage(base,id,n){
- const r=await getJSON(pageURL(base,id,n),17*1024*1024);
- if(r.mime!=="image/webp"||typeof r.data!=="string"||r.data.length>16*1024*1024)throw Error("Invalid raster page");
+export async function loadManifest(base,id){
+ if(!safeId(id))throw Error("Invalid source");
+ return checkedManifest(await getJSON(endpoint(base,"manifest",{id}),4000));
+}
+function rasterBlob(r){
+ if(!r||r.mime!=="image/webp"||typeof r.data!=="string"||r.data.length>16*1024*1024)throw Error("Invalid raster page");
  const raw=atob(r.data),h=Uint8Array.from(raw,c=>c.charCodeAt(0));
  if(h.length<12||h.length>12*1024*1024||String.fromCharCode(...h.slice(0,4))!=="RIFF"||String.fromCharCode(...h.slice(8,12))!=="WEBP")throw Error("Unexpected content");
  return new Blob([h],{type:"image/webp"});
+}
+export async function loadPage(base,id,n){
+ return rasterBlob(await getJSON(pageURL(base,id,n),17*1024*1024));
+}
+// Optional newer API: one protected request returns the same cached raster set.
+// A bounded large document or older endpoint can use the existing page route.
+export async function loadBundle(base,id){
+ if(!safeId(id))throw Error("Invalid source");
+ let result;
+ try{result=await getJSON(endpoint(base,"bundle",{id}),12*1024*1024)}
+ catch(err){if(err?.message==="Protected API unavailable")return null;throw err}
+ const manifest=checkedManifest(result.manifest);
+ if(result.mode==="individual")return null;
+ if(result.mode!=="bundle"||manifest.pages>16||!Array.isArray(result.pages)||result.pages.length!==manifest.pages)throw Error("Invalid document bundle");
+ let total=0;
+ const blobs=result.pages.map((page,i)=>{
+  if(page?.n!==i+1)throw Error("Invalid bundle page order");
+  const blob=rasterBlob(page);total+=blob.size;if(total>8*1024*1024)throw Error("Document too large");return blob;
+ });
+ return {manifest,blobs};
 }
 // Load the first requested page and its independently protected manifest together.
 // Other page numbers must still be clamped against the manifest before requesting.

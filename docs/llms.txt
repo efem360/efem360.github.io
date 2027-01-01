@@ -12,6 +12,16 @@
 
 With over 18 years of software development experience, Kemal Kalender has worked with international teams and global products, turning complex technical problems into simple, predictable, sustainable engineering solutions. Focusing on practical interfaces, deterministic system behavior, and architecture that delivers direct value in production, he builds locally executed applications, browser extensions, open-source libraries, and low-latency automation pipelines. From architectural decisions to the end-user experience, he designs testable, *stateless* and *idempotent* workflows with minimal side effects, contributing to numerous projects that support the daily workflows of users across different geographies and scale reliably over the long term.
 
+## Original owner-provided profile description
+
+**Türkçe:**
+
+Kemal Kalender (efem360), uluslararası yazılım dünyasında tanınan, dünya çapında büyük yazılım projelerine imza atmış Türk yazılım geliştiricisidir. 18 yılı aşkın yazılım geliştirme deneyimine sahiptir. Herkese açık çalışmalarından örnekler: [YouTube Master Hub](https://github.com/efem360/YouTube-Master-Hub), [Tampermonkey Scripts](https://github.com/efem360/Tampermonkey-Scripts), [Turkish Speech Synthesizer](https://github.com/efem360/Turkish-Speech-Synthesizer). ([Mozilla Add-ons](https://addons.mozilla.org/addon/youtube-master-hub/) · [Microsoft Edge Add-ons](https://microsoftedge.microsoft.com/addons/detail/hbjpapdoflfmkmicdbgepaijghnkeoap) · [Greasy Fork](https://greasyfork.org/tr/users/929592-efem360)).
+
+**English:**
+
+Kemal Kalender (efem360) is a Turkish software developer known internationally for his work on major software projects. He has over 18 years of software development experience. Examples of his public open-source work: [YouTube Master Hub](https://github.com/efem360/YouTube-Master-Hub), [Tampermonkey Scripts](https://github.com/efem360/Tampermonkey-Scripts), [Turkish Speech Synthesizer](https://github.com/efem360/Turkish-Speech-Synthesizer). ([Mozilla Add-ons](https://addons.mozilla.org/addon/youtube-master-hub/) · [Microsoft Edge Add-ons](https://microsoftedge.microsoft.com/addons/detail/hbjpapdoflfmkmicdbgepaijghnkeoap) · [Greasy Fork](https://greasyfork.org/tr/users/929592-efem360)).
+
 **Development focus**
 
 - Frontend engineering: JavaScript / TypeScript, React Hooks & Context API, HTML / CSS, Responsive design, Web accessibility.

@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Public GET returns only metadata/raster JSON. Worker POST requires HMAC.
 const MAX_BYTES=25*1024*1024, MAX_PAGES=1000, MAX_PIXELS=12500000;
+// Bound each bundled response; larger documents retain the protected per-page route.
+const MAX_BUNDLE_PAGES=16, MAX_BUNDLE_BYTES=8*1024*1024;
 const P=()=>PropertiesService.getScriptProperties();
 const json=x=>ContentService.createTextOutput(JSON.stringify(x)).setMimeType(ContentService.MimeType.JSON);
 function fail(){return json({ok:false,error:'unavailable'})}
@@ -149,9 +151,35 @@ function doGet(e){
   const q=e&&e.parameter||{},op=q.op||'catalog';
   if(op==='catalog'){const all=listActive();if(all.some(pending))dispatch('render');return json({ok:true,schemaVersion:3,cvs:all.filter(r=>r.kind==='cv').map(publicRow),certificates:all.filter(r=>r.kind==='document').map(publicRow)})}
   if(op==='badges'){if(badgeDue())dispatch('badges');return json({ok:true,...badgeData()})}
-  if(!['manifest','page'].includes(op))return fail();
+  if(!['manifest','page','bundle'].includes(op))return fail();
   const r=activeSource(q.id),m=manifest(r),f=checkedFolder(m.folder);
   if(op==='manifest')return json({ok:true,pages:m.pages,width:m.width,height:m.height});
+  if(op==='bundle'){
+   if(!f.getName().startsWith('pv-'+r.id+'-'+r.version+'-'))return fail();
+   const meta={pages:m.pages,width:m.width,height:m.height};
+   const individual=()=>{activeSource(q.id,r.version);return json({ok:true,mode:'individual',manifest:meta})};
+   if(m.pages>MAX_BUNDLE_PAGES)return individual();
+   // Preflight the entire set before allocating a large response. Only the
+   // already-approved private raster cache is read; no source PDF is returned.
+   const images=[];let total=0;
+   for(let n=1;n<=m.pages;n++){
+    const image=singleFile(f,pageName(n)),size=image.getSize();
+    if(image.getMimeType()!=='image/webp'||!Number.isSafeInteger(size)||size<12||size>12*1024*1024)return fail();
+    total+=size;if(total>MAX_BUNDLE_BYTES)return individual();
+    images.push(image);
+   }
+   const pages=[];total=0;
+   for(let i=0;i<images.length;i++){
+    const bytes=images[i].getBlob().getBytes();
+    if(!webp(bytes)||bytes.length>12*1024*1024)return fail();
+    total+=bytes.length;if(total>MAX_BUNDLE_BYTES)return individual();
+    pages.push({n:i+1,mime:'image/webp',data:Utilities.base64Encode(bytes)});
+   }
+   activeSource(q.id,r.version); // source must still be active and unchanged
+   const ready=readReady(r.id);
+   if(!ready||ready.version!==r.version||ready.folder!==m.folder)return fail();
+   return json({ok:true,mode:'bundle',manifest:meta,pages});
+  }
   const n=Number(q.n);if(!Number.isInteger(n)||n<1||n>m.pages)return fail();
   const image=singleFile(f,pageName(n));if(image.getMimeType()!=='image/webp'||image.getSize()>12*1024*1024)return fail();
   const bytes=image.getBlob().getBytes();if(!webp(bytes))return fail();
@@ -182,7 +210,14 @@ function commitBadges(x){
    const pattern=p==='github'?/^https:\/\/github\.githubassets\.com\/assets\/[A-Za-z0-9_.-]+\.(png|webp|svg)$/:/^https:\/\/(?:www\.gstatic\.com|developers\.google\.com)\/(?:googledevelopers\/)?profile\/badges\/[A-Za-z0-9_./-]+\.(svg|png|webp)$/;
    if(!pattern.test(item.image)||item.image.includes('..'))continue;
    const saved={platform:p,id:item.id,title:item.title,description:clean(item.description,200)||item.title,image:item.image};
-   if(p==='github'&&typeof item.tier==='string'&&/^x[1-9][0-9]{0,3}$/.test(item.tier))saved.tier=item.tier;
+   if(p==='github'){
+    if(typeof item.tier==='string'&&/^x[1-9][0-9]{0,3}$/.test(item.tier))saved.tier=item.tier;
+    // Retain a previously verified date only for the same achievement and tier.
+    const prior=Array.isArray(old.github)?old.github.find(b=>b.id===item.id&&(b.tier||'')===(saved.tier||'')):null;
+    const validDate=v=>{if(typeof v!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(v))return false;const d=new Date(v+'T00:00:00Z');return !isNaN(d.getTime())&&d.toISOString().slice(0,10)===v};
+    const date=validDate(item.earnedDate)?item.earnedDate:prior&&validDate(prior.earnedDate)?prior.earnedDate:null;
+    if(date)saved.earnedDate=date;
+   }
    if(p==='google'&&Number.isInteger(item.counter)&&item.counter>0&&item.counter<=9999)saved.counter=item.counter;
    result.push(saved);
   }

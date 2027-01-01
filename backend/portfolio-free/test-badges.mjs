@@ -15,3 +15,14 @@ assert.equal(mark({platform:'google',title:'Gemini Agent Ready · x1',counter:2}
 assert.equal(mark({platform:'google',title:"Attendee I/O '23"}),'');
 assert.equal(mark({platform:'google',title:'Other · x5'}),'5');
 console.log('PASS: source tier, explicit counter, two single-instance community badges, no extra counters elsewhere');
+
+const dateLabel=vm.runInNewContext(helper+';githubDateLabel');
+const date=(id,tier,earnedDate)=>dateLabel({platform:'github',id,title:id,tier,earnedDate},'en');
+assert.equal(date('pull-shark','x2'),'December 9, 2026');
+assert.equal(date('yolo'),'December 10, 2026');
+assert.equal(date('quickdraw'),'December 5, 2026');
+assert.equal(date('pull-shark','x3'),'Date unavailable');
+assert.equal(date('pull-shark','x3','2027-01-01'),'January 1, 2027');
+assert.equal(date('pull-shark','x3','2026-02-30'),'Date unavailable');
+assert.equal(date('other','','2027-01-02'),'January 2, 2027');
+console.log('PASS: verified historical dates, exact level matching, new source dates, invalid dates rejected');

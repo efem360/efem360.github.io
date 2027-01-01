@@ -10,6 +10,7 @@ on:
     paths:
       - '.github/workflows/refresh-public-stats.yml'
       - '.github/scripts/update-store-stats.py'
+      - '.github/scripts/gmh_store_sources.json'
       - 'docs/**'
       - '!docs/assets/store-stats.json'
 permissions:
