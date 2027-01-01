@@ -4,7 +4,7 @@ const $=id=>document.getElementById(id),generic=document.body.dataset.route==="g
 const requestedPerson=generic?(params.has("person")?safePerson(params.get("person")):DEFAULT_PERSON):DEFAULT_PERSON;
 const requestedLang=generic?(params.has("lang")?safeLang(params.get("lang")):"tr"):safeLang(document.body.dataset.lang)||"tr";
 const lang=requestedLang==="tr"?"tr":"en";document.documentElement.lang=lang;
-const messages=lang==="tr"?{pending:"Güvenli belge bağlantısı henüz yapılandırılmadı.",load:"Belge yükleniyor…",fail:"Belge şu anda görüntülenemiyor.",page:"Bu sayfa şu anda görüntülenemiyor.",person:"Kişi",language:"Dil",choose:"Etkin bir özgeçmiş seçin."}:{pending:"The protected document source has not been configured yet.",load:"Loading the document…",fail:"The document is currently unavailable.",page:"This page could not be rendered.",person:"Person",language:"Language",choose:"Select an active résumé."};
+const messages=lang==="tr"?{pending:"Güvenli belge bağlantısı henüz yapılandırılmadı.",load:"CV hazırlanıyor…",fail:"Belge şu anda görüntülenemiyor.",page:"Bu sayfa şu anda görüntülenemiyor.",person:"Kişi",language:"Dil",choose:"Etkin bir özgeçmiş seçin."}:{pending:"The protected document source has not been configured yet.",load:"Loading CV…",fail:"The document is currently unavailable.",page:"This page could not be rendered.",person:"Person",language:"Language",choose:"Select an active résumé."};
 const base=new URL(".",import.meta.url);
 const showState=(message,loading=false)=>{$("source-message").textContent=message;$("source-state").dataset.state=loading?"loading":"message";$("source-state").hidden=false;document.querySelector(".reader").hidden=true;};
 function script(path){return new Promise((resolve,reject)=>{const s=document.createElement("script");s.src=new URL(path,base).href;s.onload=resolve;s.onerror=reject;document.head.append(s)})}
@@ -35,7 +35,7 @@ function selectors(rows,current,target){target.replaceChildren();const people=ne
   const deep=location.hash.match(/^#page=([1-9][0-9]*)$/),requestedPage=deep?Number(deep[1]):1;
   // Fetch every validated page before exposing the book. All blob URLs are in
   // session memory, not persistent browser storage or public Drive links.
-  const [sessionResult,...assets]=await Promise.allSettled([loadDocumentSession(catalog.base,row.id,requestedPage,{preparedBundle:opened?.packed||null,bundleEnabled:opened?.mode!=="individual"&&configData.documentBundleEnabled===true,onProgress:(done,total)=>{const progress=$("cv-progress"),count=$("cv-progress-count");progress.max=total;progress.value=done;count.textContent=String(done).padStart(2,"0")+" / "+String(total).padStart(2,"0");$("source-message").textContent=messages.load+" "+done+" / "+total}}),script("vendor/page-flip.2.0.7.min.js"),script("vendor/qrcode.js")]);
+  const [sessionResult,...assets]=await Promise.allSettled([loadDocumentSession(catalog.base,row.id,requestedPage,{preparedBundle:opened?.packed||null,bundleEnabled:opened?.mode!=="individual"&&configData.documentBundleEnabled===true}),script("vendor/page-flip.2.0.7.min.js"),script("vendor/qrcode.js")]);
   if(sessionResult.status!=="fulfilled")throw sessionResult.reason;
   provider=sessionResult.value;
   const failedAsset=assets.find(result=>result.status==="rejected");if(failedAsset)throw failedAsset.reason;

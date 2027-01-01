@@ -17,3 +17,13 @@
 /* Show the verified tier/count directly on the small badge graphic. */
 .verified-badge-mark{position:absolute;right:-2px;bottom:-1px;z-index:1;min-width:16px;height:15px;display:grid;place-items:center;padding:0 3px;border-radius:9px;border:1px solid #091421;background:#c5a1ed;color:#161126;font:700 9px/1 system-ui,sans-serif;pointer-events:none;box-shadow:0 1px 2px #0008}
 .verified-badge.github .verified-badge-mark{background:#f2bc84;color:#542400}.verified-badge.google .verified-badge-mark{background:#edf4ff;color:#27415c}
+
+/* A fixed-size loading surface, never a broken image while protected data is fetched. */
+.verified-document-preview[hidden],.verified-document-loading[hidden]{display:none!important}
+.verified-document-loading{height:142px;box-sizing:border-box;display:grid;align-content:center;justify-items:center;gap:8px;margin-top:4px;border:1px solid #315a6c;border-radius:7px;background:linear-gradient(145deg,#142d3e,#10202e);color:#c6edeb}
+.verified-document-loading-icon{display:block;width:34px;height:34px;object-fit:contain;filter:drop-shadow(0 2px 4px #07182488)}
+.verified-document-loading-label{font:650 11px/1.3 system-ui,sans-serif;text-align:center}
+.verified-document-loading-track{position:relative;display:block;width:76px;height:3px;border-radius:4px;overflow:hidden;background:#315263}
+.verified-document-loading-track i{display:block;position:absolute;inset-block:0;left:0;width:34%;border-radius:4px;background:#8ff6e7;animation:document-scan 1.15s ease-in-out infinite alternate}
+@keyframes document-scan{to{transform:translateX(194%)}}
+@media(prefers-reduced-motion:reduce){.verified-document-loading-track i{animation:none;width:100%;opacity:.7}}

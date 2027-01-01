@@ -40,7 +40,10 @@ for(const file of ['index.html','tr/index.html','en/index.html']){
  const html=readFileSync(new URL('../../docs/cv/'+file,import.meta.url),'utf8');
  assert.match(html,/id="source-state" class="source-state" data-state="loading"/);
  assert.match(html,/class="cv-loading-panel" aria-hidden="true"/);
- assert.match(html,/<progress id="cv-progress" class="cv-loading-progress"><\/progress>/);
+ assert.match(html,/<span class="cv-loading-glyph">CV<\/span>/);
+ assert.match(html,/<p role="status" id="source-message">(?:Loading CV…|CV hazırlanıyor…)<\/p>/);
+ assert.doesNotMatch(html,/cv-progress-count|cv-loading-progress|cv-loading-metrics/);
+ assert.match(html,/rel="icon" type="image\/png" sizes="64x64" href="\/assets\/cv-avatar\.png"/);
  assert.match(html,/assets\/flags\/tr\.svg/);assert.match(html,/assets\/flags\/gb\.svg/);assert.match(html,/class="reader-credit"><span>Designed by<\/span> <strong>Kemal Kalender<\/strong>/);
  assert.doesNotMatch(html,/source has not been configured|bağlantısı henüz yapılandırılmadı/i);
 }
