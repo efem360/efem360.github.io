@@ -1,16 +1,20 @@
-import {loadManifest,loadPage,loadBundle} from './catalog-client.mjs?v=bundle7';
+import {apiBase,loadManifest,loadPage,loadBundle} from './catalog-client.mjs?v=open8';
 
 // Blobs are held in this page's memory only. Keep the full document available
 // for navigation, but bound parallelism and compressed memory on mobile.
-export async function loadDocumentSession(base,id,requestedPage=1,{concurrency=4,maxBytes=96*1024*1024,onProgress=()=>{},bundleEnabled=false}={}){
+export async function loadDocumentSession(base,id,requestedPage=1,{concurrency=4,maxBytes=96*1024*1024,onProgress=()=>{},bundleEnabled=false,preparedBundle=null}={}){
  if(!Number.isInteger(concurrency)||concurrency<1||concurrency>4||!Number.isSafeInteger(maxBytes)||maxBytes<1)throw Error('Invalid document session limits');
  const requested=Number.isSafeInteger(requestedPage)&&requestedPage>0?requestedPage:1;
- if(bundleEnabled===true){
-  const packed=await loadBundle(base,id);
+ if(preparedBundle||bundleEnabled===true){
+  if(preparedBundle){apiBase({protectedScriptEndpoint:base});if(typeof id!=="string"||!/^[a-f0-9]{32}$/.test(id))throw Error("Invalid source")}
+  const packed=preparedBundle||await loadBundle(base,id);
   if(packed){
    const {manifest,blobs}=packed;
+   if(!manifest||!Number.isInteger(manifest.pages)||manifest.pages<1||manifest.pages>16||
+      !Number.isInteger(manifest.width)||!Number.isInteger(manifest.height)||manifest.width<1||manifest.height<1||manifest.width*manifest.height>12500000||
+      !Array.isArray(blobs)||blobs.length!==manifest.pages||blobs.some(blob=>!(blob instanceof Blob)||blob.type!=="image/webp"||blob.size<12||blob.size>12*1024*1024))throw Error("Invalid document bundle");
    const total=blobs.reduce((sum,blob)=>sum+blob.size,0);
-   if(total>maxBytes)throw Error('Document too large');
+   if(total>Math.min(maxBytes,8*1024*1024))throw Error('Document too large');
    onProgress(0,manifest.pages);onProgress(manifest.pages,manifest.pages);
    return sessionFor(manifest,Math.min(manifest.pages,requested)-1,blobs);
   }

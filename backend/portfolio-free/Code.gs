@@ -146,40 +146,60 @@ function pageName(n){return 'page-'+String(n).padStart(4,'0')+'.webp'}
 function webp(bytes){
  return bytes.length>=12&&[82,73,70,70].every((v,i)=>(bytes[i]&255)===v)&&[87,69,66,80].every((v,i)=>(bytes[8+i]&255)===v)
 }
+function publicCatalogue(all){return {schemaVersion:3,cvs:all.filter(r=>r.kind==='cv').map(publicRow),certificates:all.filter(r=>r.kind==='document').map(publicRow)}}
+function activeCatalogue(){const all=listActive();if(all.some(pending))dispatch('render');return all}
+function bundleData(r,m,f){
+ if(!f.getName().startsWith('pv-'+r.id+'-'+r.version+'-'))throw Error('folder mismatch');
+ const meta={pages:m.pages,width:m.width,height:m.height};
+ const check=()=>{
+  activeSource(r.id,r.version); // source still active and unchanged
+  const ready=readReady(r.id);
+  if(!ready||ready.version!==r.version||ready.folder!==m.folder)throw Error('render changed');
+ };
+ const individual=()=>{check();return {mode:'individual',manifest:meta}};
+ if(m.pages>MAX_BUNDLE_PAGES)return individual();
+ // Bound aggregate compressed bytes before allocating and preserve exact WebP.
+ const images=[];let total=0;
+ for(let n=1;n<=m.pages;n++){
+  const image=singleFile(f,pageName(n)),size=image.getSize();
+  if(image.getMimeType()!=='image/webp'||!Number.isSafeInteger(size)||size<12||size>12*1024*1024)throw Error('invalid page');
+  total+=size;if(total>MAX_BUNDLE_BYTES)return individual();
+  images.push(image);
+ }
+ const pages=[];total=0;
+ for(let i=0;i<images.length;i++){
+  const bytes=images[i].getBlob().getBytes();
+  if(!webp(bytes)||bytes.length>12*1024*1024)throw Error('invalid raster');
+  total+=bytes.length;if(total>MAX_BUNDLE_BYTES)return individual();
+  pages.push({n:i+1,mime:'image/webp',data:Utilities.base64Encode(bytes)});
+ }
+ check();
+ return {mode:'bundle',manifest:meta,pages};
+}
+function openDocument(q){
+ // Canonical route identifiers only (client normalizes language aliases).
+ if(typeof q.personId!=='string'||!/^[a-z0-9][a-z0-9-]{0,39}$/.test(q.personId)||typeof q.lang!=='string'||!/^[a-z]{2,3}(?:-[a-z0-9]{2,8}){0,2}$/.test(q.lang))throw Error('route');
+ const all=activeCatalogue(),catalog=publicCatalogue(all);
+ // Match the client's existing catalogue limits; the combined response is bounded.
+ if(catalog.cvs.length>500||catalog.certificates.length>500||JSON.stringify(catalog).length>2000000)throw Error('catalogue limit');
+ const matches=all.filter(r=>r.kind==='cv'&&r.personId===q.personId&&r.language===q.lang);
+ if(matches.length>1)throw Error('duplicate route');
+ if(!matches.length)return {mode:'not-found',catalog};
+ // listActive already resolved/validated a private active source. Re-use it
+ // rather than repeating the initial catalogue/Drive lookup in another request.
+ const r=matches[0],m=manifest(r),f=checkedFolder(m.folder);
+ return {id:r.id,catalog,...bundleData(r,m,f)};
+}
 function doGet(e){
  try{
   const q=e&&e.parameter||{},op=q.op||'catalog';
-  if(op==='catalog'){const all=listActive();if(all.some(pending))dispatch('render');return json({ok:true,schemaVersion:3,cvs:all.filter(r=>r.kind==='cv').map(publicRow),certificates:all.filter(r=>r.kind==='document').map(publicRow)})}
+  if(op==='catalog')return json({ok:true,...publicCatalogue(activeCatalogue())});
   if(op==='badges'){if(badgeDue())dispatch('badges');return json({ok:true,...badgeData()})}
+  if(op==='open')return json({ok:true,...openDocument(q)});
   if(!['manifest','page','bundle'].includes(op))return fail();
   const r=activeSource(q.id),m=manifest(r),f=checkedFolder(m.folder);
   if(op==='manifest')return json({ok:true,pages:m.pages,width:m.width,height:m.height});
-  if(op==='bundle'){
-   if(!f.getName().startsWith('pv-'+r.id+'-'+r.version+'-'))return fail();
-   const meta={pages:m.pages,width:m.width,height:m.height};
-   const individual=()=>{activeSource(q.id,r.version);return json({ok:true,mode:'individual',manifest:meta})};
-   if(m.pages>MAX_BUNDLE_PAGES)return individual();
-   // Preflight the entire set before allocating a large response. Only the
-   // already-approved private raster cache is read; no source PDF is returned.
-   const images=[];let total=0;
-   for(let n=1;n<=m.pages;n++){
-    const image=singleFile(f,pageName(n)),size=image.getSize();
-    if(image.getMimeType()!=='image/webp'||!Number.isSafeInteger(size)||size<12||size>12*1024*1024)return fail();
-    total+=size;if(total>MAX_BUNDLE_BYTES)return individual();
-    images.push(image);
-   }
-   const pages=[];total=0;
-   for(let i=0;i<images.length;i++){
-    const bytes=images[i].getBlob().getBytes();
-    if(!webp(bytes)||bytes.length>12*1024*1024)return fail();
-    total+=bytes.length;if(total>MAX_BUNDLE_BYTES)return individual();
-    pages.push({n:i+1,mime:'image/webp',data:Utilities.base64Encode(bytes)});
-   }
-   activeSource(q.id,r.version); // source must still be active and unchanged
-   const ready=readReady(r.id);
-   if(!ready||ready.version!==r.version||ready.folder!==m.folder)return fail();
-   return json({ok:true,mode:'bundle',manifest:meta,pages});
-  }
+  if(op==='bundle')return json({ok:true,...bundleData(r,m,f)});
   const n=Number(q.n);if(!Number.isInteger(n)||n<1||n>m.pages)return fail();
   const image=singleFile(f,pageName(n));if(image.getMimeType()!=='image/webp'||image.getSize()>12*1024*1024)return fail();
   const bytes=image.getBlob().getBytes();if(!webp(bytes))return fail();

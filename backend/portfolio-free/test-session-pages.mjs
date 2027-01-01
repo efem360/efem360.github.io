@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {resolveObjectURL} from 'node:buffer';
 import {loadDocumentSession} from '../../docs/cv/session-pages.mjs';
+import {loadOpenDocument} from '../../docs/cv/catalog-client.mjs';
 const base='https://script.google.com/macros/s/TEST_DEPLOYMENT/exec',id='f'.repeat(32),image={ok:true,mime:'image/webp',data:btoa('RIFF1234WEBP')};
 const manifest={ok:true,pages:7,width:1000,height:1400};
 const json=value=>new Response(JSON.stringify(value),{headers:{'content-type':'application/json'}});
@@ -54,3 +55,29 @@ console.log('PASS: all 7 pages before open, bounded 4 concurrent fetches, stable
  }
 }
 console.log('PASS: optional single-request bundle exact raster bytes, stable navigation, cleanup, fallback, memory and malformed response guards');
+
+{
+ const pages=Array.from({length:7},(_,i)=>({n:i+1,mime:'image/webp',data:btoa('RIFF1234WEBP'+(i+1))}));
+ const catalogue={schemaVersion:3,cvs:[{kind:'cv',id,personId:'kemal',language:'tr',displayName:'Test',title:'Test'}],certificates:[]};
+ const config={protectedScriptEndpoint:base,documentOpenEnabled:true,documentBundleEnabled:true};
+ const openingManifest={pages:manifest.pages,width:manifest.width,height:manifest.height};
+ let calls=[];
+ globalThis.fetch=async url=>{const op=new URL(url).searchParams.get('op');calls.push(op);return json({ok:true,mode:'bundle',id,catalog:catalogue,manifest:openingManifest,pages})};
+ const opening=await loadOpenDocument(config,'kemal','tr');
+ const session=await loadDocumentSession(opening.catalog.base,opening.row.id,6,{preparedBundle:opening.packed,bundleEnabled:true});
+ assert.deepEqual(calls,['open']);assert.equal(session.index,5);
+ const urls=await Promise.all(pages.map((_,i)=>session.ensure(i)));
+ for(let i=0;i<7;i++)assert.equal(await resolveObjectURL(urls[i]).text(),'RIFF1234WEBP'+(i+1));
+ session.prune([6]);assert.equal(await session.ensure(0),urls[0]);assert.deepEqual(calls,['open']);
+ session.close();for(const url of urls)assert.equal(resolveObjectURL(url),undefined);
+ await assert.rejects(()=>loadDocumentSession(base,id,1,{preparedBundle:opening.packed,maxBytes:20}),{message:'Document too large'});
+ await assert.rejects(()=>loadDocumentSession(base,'bad',1,{preparedBundle:opening.packed}),{message:'Invalid source'});
+ // Server's explicit bound fallback never re-tries the bundled endpoint.
+ calls=[];
+ globalThis.fetch=async url=>{const op=new URL(url).searchParams.get('op');calls.push(op);
+  return json(op==='open'?{ok:true,mode:'individual',id,catalog:catalogue,manifest:openingManifest}:op==='manifest'?manifest:image)};
+ const individual=await loadOpenDocument(config,'kemal','tr');
+ const legacy=await loadDocumentSession(individual.catalog.base,individual.row.id,1,{preparedBundle:individual.packed,bundleEnabled:individual.mode!=='individual'});
+ assert.equal(calls[0],'open');assert(!calls.includes('catalog'));assert(!calls.includes('bundle'));assert.equal(calls.filter(op=>op==='page').length,7);legacy.close();
+}
+console.log('PASS: prepared opening consumes one API request total, same exact pages, retained URL lifecycle, fallback without redundant catalogue/bundle');

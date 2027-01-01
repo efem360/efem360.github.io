@@ -65,13 +65,7 @@ function rasterBlob(r){
 export async function loadPage(base,id,n){
  return rasterBlob(await getJSON(pageURL(base,id,n),17*1024*1024));
 }
-// Optional newer API: one protected request returns the same cached raster set.
-// A bounded large document or older endpoint can use the existing page route.
-export async function loadBundle(base,id){
- if(!safeId(id))throw Error("Invalid source");
- let result;
- try{result=await getJSON(endpoint(base,"bundle",{id}),12*1024*1024)}
- catch(err){if(err?.message==="Protected API unavailable")return null;throw err}
+function decodeBundle(result){
  const manifest=checkedManifest(result.manifest);
  if(result.mode==="individual")return null;
  if(result.mode!=="bundle"||manifest.pages>16||!Array.isArray(result.pages)||result.pages.length!==manifest.pages)throw Error("Invalid document bundle");
@@ -81,6 +75,49 @@ export async function loadBundle(base,id){
   const blob=rasterBlob(page);total+=blob.size;if(total>8*1024*1024)throw Error("Document too large");return blob;
  });
  return {manifest,blobs};
+}
+// Optional newer API: one protected request returns the same cached raster set.
+export async function loadBundle(base,id){
+ if(!safeId(id))throw Error("Invalid source");
+ let result;
+ try{result=await getJSON(endpoint(base,"bundle",{id}),12*1024*1024)}
+ catch(err){if(err?.message==="Protected API unavailable")return null;throw err}
+ return decodeBundle(result);
+}
+function onlyKeys(value,allowed){
+ return value&&typeof value==="object"&&!Array.isArray(value)&&Object.keys(value).every(key=>allowed.includes(key));
+}
+function checkedOpenCatalogue(raw){
+ if(!onlyKeys(raw,["schemaVersion","cvs","certificates"])||!Array.isArray(raw.cvs)||!Array.isArray(raw.certificates))throw Error("Invalid protected catalogue");
+ if(raw.cvs.some(row=>!onlyKeys(row,["id","kind","title","description","personId","language","displayName"]))||
+    raw.certificates.some(row=>!onlyKeys(row,["id","kind","title","description"])))throw Error("Unsafe CV catalogue");
+ return normalizeCatalogue(raw);
+}
+// Optional combined opening: route selection, sanitized catalogue and exact
+// raster bundle in one protected API round trip. Never trust an unmatched ID.
+export async function loadOpenDocument(config,person,language){
+ if(config?.documentOpenEnabled!==true)return null;
+ const base=apiBase(config),personId=safePerson(person),lang=safeLang(language);
+ if(!personId||!lang)throw Error("Invalid route");
+ let result;
+ try{result=await getJSON(endpoint(base,"open",{personId,lang}),14*1024*1024)}
+ catch(err){if(err?.message==="Protected API unavailable")return null;throw err}
+ if(!onlyKeys(result,["ok","mode","catalog","id","manifest","pages"]))throw Error("Unsafe opening response");
+ const catalog={...checkedOpenCatalogue(result.catalog),base};
+ const matches=catalog.cvs.filter(row=>row.personId===personId&&row.language===lang);
+ if(result.mode==="not-found"){
+  if(matches.length||"id" in result||"manifest" in result||"pages" in result)throw Error("Invalid missing document response");
+  return {mode:"not-found",catalog,row:null,packed:null};
+ }
+ if(matches.length!==1||result.id!==matches[0].id)throw Error("Invalid opening source");
+ if(!onlyKeys(result.manifest,["pages","width","height"]))throw Error("Invalid opening manifest");
+ if(result.mode==="individual"){
+  if("pages" in result)throw Error("Invalid individual opening");
+  checkedManifest(result.manifest);
+  return {mode:"individual",catalog,row:matches[0],packed:null};
+ }
+ if(result.mode!=="bundle"||!Array.isArray(result.pages)||result.pages.some(page=>!onlyKeys(page,["n","mime","data"])))throw Error("Invalid document bundle");
+ return {mode:"bundle",catalog,row:matches[0],packed:decodeBundle(result)};
 }
 // Load the first requested page and its independently protected manifest together.
 // Other page numbers must still be clamped against the manifest before requesting.
