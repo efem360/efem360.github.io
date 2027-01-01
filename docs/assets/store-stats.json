@@ -1,11 +1,11 @@
 {
-  "checked_at": "2027-01-01T07:15:19Z",
+  "checked_at": "2027-01-01T08:57:21Z",
   "metrics": {
     "gmh_firefox": null,
     "greasy": {
       "scripts": 50,
-      "installs": 8,
-      "daily_installs": 4
+      "installs": 9,
+      "daily_installs": 1
     },
     "firefox": {
       "daily_users": 2,
@@ -77,25 +77,25 @@
     "opera": null
   },
   "source_checked_at": {
-    "greasy": "2027-01-01T07:15:19Z",
-    "firefox": "2027-01-01T07:15:19Z",
-    "edge": "2027-01-01T07:15:19Z",
-    "chrome": "2027-01-01T07:15:19Z",
-    "ytmh": "2027-01-01T07:15:19Z",
-    "userscripts": "2027-01-01T07:15:19Z",
-    "gmh": "2027-01-01T07:15:19Z",
-    "ytmh_traffic": "2027-01-01T07:15:19Z",
-    "userscripts_releases": "2027-01-01T07:15:19Z",
-    "userscripts_traffic": "2027-01-01T07:15:19Z",
-    "gmh_releases": "2027-01-01T07:15:19Z",
-    "gmh_traffic": "2027-01-01T07:15:19Z",
-    "speech": "2027-01-01T07:15:19Z",
-    "speech_releases": "2027-01-01T07:15:19Z",
-    "speech_traffic": "2027-01-01T07:15:19Z",
-    "gmh_edge": "2027-01-01T07:15:19Z",
-    "gmh_chrome": "2027-01-01T07:15:19Z",
-    "analytics": "2027-01-01T07:15:19Z",
-    "bio": "2027-01-01T07:15:19Z"
+    "greasy": "2027-01-01T08:57:21Z",
+    "firefox": "2027-01-01T08:57:21Z",
+    "edge": "2027-01-01T08:57:21Z",
+    "chrome": "2027-01-01T08:57:21Z",
+    "ytmh": "2027-01-01T08:57:21Z",
+    "userscripts": "2027-01-01T08:57:21Z",
+    "gmh": "2027-01-01T08:57:21Z",
+    "ytmh_traffic": "2027-01-01T08:57:21Z",
+    "userscripts_releases": "2027-01-01T08:57:21Z",
+    "userscripts_traffic": "2027-01-01T08:57:21Z",
+    "gmh_releases": "2027-01-01T08:57:21Z",
+    "gmh_traffic": "2027-01-01T08:57:21Z",
+    "speech": "2027-01-01T08:57:21Z",
+    "speech_releases": "2027-01-01T08:57:21Z",
+    "speech_traffic": "2027-01-01T08:57:21Z",
+    "gmh_edge": "2027-01-01T08:57:21Z",
+    "gmh_chrome": "2027-01-01T08:57:21Z",
+    "analytics": "2027-01-01T08:57:21Z",
+    "bio": "2027-01-01T08:57:21Z"
   },
   "stale_sources": [],
   "successful_sources": [
