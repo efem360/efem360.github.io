@@ -45,7 +45,7 @@ class PublicStatsTest(unittest.TestCase):
 
     def test_unknown_visibility_clears_prior_public_snapshot(self):
         for code in (403,404,429,500):
-            for key,metadata in (("gmh","gmh"),("gmh_releases","gmh"),("gmh_traffic","gmh"),("chrome","ytmh")):
+            for key,metadata in (("gmh","gmh"),("gmh_releases","gmh"),("gmh_traffic","gmh"),("chrome","ytmh"),("speech","speech"),("speech_releases","speech"),("speech_traffic","speech")):
                 calls=[]
                 def fixture(request,**_):
                     calls.append(request.full_url)
@@ -70,6 +70,19 @@ class PublicStatsTest(unittest.TestCase):
         with patch.object(stats.urllib.request,"urlopen",fixture):
             self.assertEqual(stats.read("ytmh_traffic"),{"views":27})
 
+    def test_traffic_secret_sent_only_to_four_authorized_routes(self):
+        calls=[]
+        def fixture(request,**_):
+            key=next(k for k,v in stats.SOURCES.items() if v==request.full_url)
+            calls.append((key,request.get_header("Authorization")))
+            if key in stats.REPO_METADATA:return Response(request.full_url,repository(key))
+            return Response(request.full_url,{"count":3})
+        with patch.dict(stats.os.environ,{"GITHUB_TOKEN":"fixture-workflow","PORTFOLIO_TRAFFIC_TOKEN":"fixture-owner"},clear=True),patch.object(stats.urllib.request,"urlopen",fixture):
+            for key in ("ytmh","gmh","userscripts","speech"):
+                self.assertEqual(stats.read(key+"_traffic"),{"views":3})
+        for key,token in calls:
+            self.assertEqual(token,"Bearer fixture-owner" if key.endswith("_traffic") else "Bearer fixture-workflow")
+
     def test_public_release_assets_exclude_drafts_and_preserve_zero(self):
         def fixture(request,**_):
             body=repository("userscripts") if request.full_url==stats.SOURCES["userscripts"] else [{"id":1,"draft":False,"assets":[{"id":11,"download_count":3},{"id":12,"download_count":0}]},{"id":2,"draft":True,"assets":[{"id":21,"download_count":100}]}]
@@ -77,5 +90,30 @@ class PublicStatsTest(unittest.TestCase):
         with patch.object(stats.urllib.request,"urlopen",fixture):
             self.assertEqual(stats.read("userscripts_releases"),{"releases":1,"release_asset_downloads":3})
             self.assertEqual(stats.read("userscripts"),{"stars":0,"forks":2})
+
+
+    def test_speech_visibility_and_aggregate_metrics(self):
+        calls=[]
+        def fixture(request,**_):
+            url=request.full_url;calls.append(url)
+            if url==stats.SOURCES["speech"]:body=repository("speech")
+            elif url==stats.SOURCES["speech_releases"]:body=[{"id":1,"draft":False,"assets":[{"id":11,"download_count":0}]},{"id":2,"draft":True,"assets":[{"id":22,"download_count":900}]}]
+            elif url==stats.SOURCES["speech_traffic"]:raise HTTPError(url,403,"denied",{},None)
+            else:raise AssertionError(url)
+            return Response(url,body)
+        with patch.object(stats.urllib.request,"urlopen",fixture):
+            self.assertEqual(stats.read("speech"),{"stars":0,"forks":2})
+            self.assertEqual(stats.read("speech_releases"),{"releases":1,"release_asset_downloads":0})
+            with self.assertRaises(stats.NonPublicSource) as err:stats.read("speech_traffic")
+        self.assertIsNone(stats.previous_metric({"metrics":{"speech_traffic":{"views":99}}},"speech_traffic",err.exception))
+        self.assertEqual(calls,[stats.SOURCES["speech"],stats.SOURCES["speech"],stats.SOURCES["speech_releases"],stats.SOURCES["speech"],stats.SOURCES["speech_traffic"]])
+        for suffix in ("","_releases","_traffic"):
+            private_calls=[]
+            def private_fixture(request,**_):
+                private_calls.append(request.full_url)
+                return Response(request.full_url,repository("speech",private=True))
+            with patch.object(stats.urllib.request,"urlopen",private_fixture):
+                with self.assertRaises(stats.NonPublicSource):stats.read("speech"+suffix)
+            self.assertEqual(private_calls,[stats.SOURCES["speech"]])
 
 if __name__=="__main__":unittest.main()

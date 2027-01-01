@@ -393,14 +393,14 @@ html[dir="rtl"] .country-status,html[dir="rtl"] .language-status{text-align:righ
 .stats-grid>.store-stat .stat-metric dd{max-width:100%;overflow-wrap:anywhere}
 .stats-grid>.store-stat .stat-metric dt{min-width:0;overflow-wrap:anywhere}
 .stats-grid>.store-stat .stat-metric{flex-direction:column-reverse;align-items:flex-start;gap:2px}
-/* Code-string motto: reserve the finished width so typing never shifts the origin. */
+/* Code-string motto: its original quote stays in place during the temporary glyph overlay. */
 .footer .footer-typing{position:relative;display:grid;grid-template-columns:minmax(0,1fr);align-self:flex-start;inline-size:max-content;min-width:0;max-width:100%;margin:0;text-align:start;color:#b7edaa;font-family:ui-monospace,SFMono-Regular,Consolas,"Liberation Mono",monospace;font-size:clamp(14px,1.35vw,17px);font-weight:600;letter-spacing:.015em;line-height:1.65;text-shadow:0 0 12px rgba(162,230,172,.2);overflow-wrap:anywhere}
 .footer-quote-sr,.footer-quote-visible{grid-area:1/1;min-width:0;white-space:pre-wrap;text-align:start}
-.footer-quote-sr{opacity:0;pointer-events:none;user-select:none;padding-inline-end:.75em}
-.footer-typing.is-typing .footer-quote-visible::after{content:"";display:inline-block;border-inline-end:2px solid #83f4df;height:1em;vertical-align:-.12em;margin-inline-start:2px;filter:drop-shadow(0 0 4px #83f4df);animation:footer-caret .7s step-end infinite}
-@keyframes footer-caret{50%{opacity:0}}
+.footer-quote-sr{opacity:0;pointer-events:none;user-select:none;padding-inline-end:0}
+
+
 @media(max-width:760px){.footer .footer-typing{align-self:flex-start}}
-@media(prefers-reduced-motion:reduce){.footer-typing.is-typing .footer-quote-visible::after{animation:none}}
+
 
 .footer-quote-punctuation{color:#fff;text-shadow:0 0 5px rgba(255,255,255,.14)}
 .footer-quote-string{color:#b7edaa}
@@ -410,3 +410,22 @@ html[dir="rtl"] .country-status,html[dir="rtl"] .language-status{text-align:righ
 .store-stat.visit-stat dl{grid-template-columns:repeat(2,minmax(0,1fr))}
 .store-stat.visit-stat dt a{color:inherit;text-decoration:none}
 .store-stat.visit-stat dt a:hover{text-decoration:underline}
+
+/* Matrix-style code glyphs are overlays on measured grapheme positions.
+   The localized original and both white quotation marks never move or reflow. */
+.footer-typing.is-scrambling .footer-quote-string{color:transparent;text-shadow:none}
+.footer-scramble-layer{position:absolute;inset:0;display:block;pointer-events:none;overflow:hidden;user-select:none;color:#b7edaa}
+.footer-scramble-glyph{position:absolute;display:block;direction:ltr;text-align:center;white-space:nowrap;overflow:hidden;letter-spacing:0;color:inherit;font:inherit}
+@media(prefers-reduced-motion:reduce){.footer-scramble-layer{display:none}.footer-typing.is-scrambling .footer-quote-string{color:#b7edaa;text-shadow:inherit}}
+
+/* Destination identifiers replace the old decorative initials, without
+   changing the store card layout, size, label, or link target. */
+#distribution .store-emblem{font-size:0;line-height:0;border-color:transparent;background-color:transparent;background-position:center;background-repeat:no-repeat;background-size:28px 28px}
+#distribution .store.greasy .store-emblem{background-image:url("/assets/store-brands/greasyfork.png")}
+#distribution .store.firefox .store-emblem{background-image:url("/assets/store-brands/firefox.png")}
+#distribution .store.edge .store-emblem{background-image:url("/assets/store-brands/edge.svg");filter:drop-shadow(0 1px 2px #06111f88)}
+#distribution .store.opera .store-emblem{background-image:url("/assets/store-brands/opera.png")}
+#distribution .dev-package h3{display:flex;align-items:center;gap:8px}
+#distribution .dev-package h3::before{content:"";display:block;flex:0 0 25px;width:25px;height:25px;background:url("/assets/store-brands/chrome.png") center/contain no-repeat}
+#distribution .store-brand-notice{margin:10px 0 0;color:#a9bacf;font-size:11px;line-height:1.5}
+@media(max-width:760px){#distribution .store-emblem{background-size:24px 24px}}

@@ -14,7 +14,10 @@ SOURCES = {
   "userscripts_releases": "https://api.github.com/repos/efem360/Tampermonkey-Scripts/releases?per_page=100",
   "userscripts_traffic": "https://api.github.com/repos/efem360/Tampermonkey-Scripts/traffic/views",
   "gmh_releases": "https://api.github.com/repos/efem360/Google-Master-Hub/releases?per_page=100",
-  "gmh_traffic": "https://api.github.com/repos/efem360/Google-Master-Hub/traffic/views"
+  "gmh_traffic": "https://api.github.com/repos/efem360/Google-Master-Hub/traffic/views",
+  "speech": "https://api.github.com/repos/efem360/Turkish-Speech-Synthesizer",
+  "speech_releases": "https://api.github.com/repos/efem360/Turkish-Speech-Synthesizer/releases?per_page=100",
+  "speech_traffic": "https://api.github.com/repos/efem360/Turkish-Speech-Synthesizer/traffic/views"
 }
 class NonPublicSource(ValueError):
     """Never publish a private repository's metrics."""
@@ -67,7 +70,7 @@ def parse_gmh_store(key,body,settings):
 def integer(value):
     if type(value) is not int or value < 0: raise ValueError("Invalid count")
     return value
-REPO_METADATA={"ytmh","userscripts","gmh"}
+REPO_METADATA={"ytmh","userscripts","gmh","speech"}
 def read(key):
     # Public repository metadata is an explicit visibility precondition for
     # separately collected release and aggregate traffic metrics. Metadata
@@ -93,20 +96,24 @@ def previous_metric(previous,key,exc):
 
 def read_source(key):
     headers={"User-Agent":"efem360-public-portfolio-stats/1.0","Accept":"application/json"}
-    # The ephemeral Actions token is sent only to the fixed GitHub API endpoints.
-    if SOURCES[key].startswith("https://api.github.com/repos/efem360/") and os.environ.get("GITHUB_TOKEN"):
+    # The owner-provided, read-only credential is scoped exclusively to the
+    # four fixed traffic endpoints; never use it for other APIs or redirects.
+    github_api=SOURCES[key].startswith("https://api.github.com/repos/efem360/")
+    traffic=key in {"ytmh_traffic","gmh_traffic","userscripts_traffic","speech_traffic"}
+    token=(os.environ.get("PORTFOLIO_TRAFFIC_TOKEN") if traffic else None) or os.environ.get("GITHUB_TOKEN")
+    if github_api and token:
         headers["Accept"]="application/vnd.github+json"
         headers["X-GitHub-Api-Version"]="2022-11-28"
     req = urllib.request.Request(SOURCES[key],headers=headers)
-    if SOURCES[key].startswith("https://api.github.com/repos/efem360/") and os.environ.get("GITHUB_TOKEN"):
-        req.add_unredirected_header("Authorization","Bearer "+os.environ["GITHUB_TOKEN"])
+    if github_api and token:
+        req.add_unredirected_header("Authorization","Bearer "+token)
     with urllib.request.urlopen(req,timeout=20) as r:
         if r.status != 200 or r.geturl().split('/')[2] != SOURCES[key].split('/')[2]: raise ValueError("Unexpected response")
         if (key in {"chrome","gmh_chrome"} or key.endswith("_releases")) and 'rel="next"' in r.headers.get("Link",""): raise ValueError("More release pages than bounded collector supports")
         body = json.loads(r.read(2_000_000))
     if key in {"gmh_firefox","gmh_edge","gmh_chrome"}:
         return parse_gmh_store(key,body,GMH_SETTINGS)
-    if key in {"ytmh","userscripts","gmh"}:
+    if key in REPO_METADATA:
         if body.get("private") is not False or body.get("visibility","public") != "public": raise NonPublicSource("Repository is not public")
         if body["full_name"].lower() != SOURCES[key].split("/repos/")[1].lower(): raise ValueError("Unexpected repository")
         return {"stars":integer(body["stargazers_count"]), "forks":integer(body["forks_count"])}
