@@ -5,6 +5,13 @@ const base='https://script.google.com/macros/s/TEST_DEPLOYMENT/exec',id='f'.repe
 const manifest={ok:true,pages:7,width:1000,height:1400};
 const json=value=>new Response(JSON.stringify(value),{headers:{'content-type':'application/json'}});
 let requests=[],active=0,maxActive=0,progress=[];
+let invalidLimitFetches=0;
+globalThis.fetch=async url=>{invalidLimitFetches++;return json(new URL(url).searchParams.get('op')==='manifest'?manifest:image)};
+for(const limits of [{concurrency:0},{maxBytes:0}]){
+ await assert.rejects(()=>loadDocumentSession(base,id,1,limits),{message:'Invalid document session limits'});
+ assert.equal(invalidLimitFetches,0);
+}
+
 globalThis.fetch=async url=>{const q=new URL(url).searchParams;if(q.get('op')==='manifest')return json(manifest);
  const page=Number(q.get('n'));requests.push(page);active++;maxActive=Math.max(active,maxActive);await new Promise(r=>setTimeout(r,5));active--;return json(image)};
 const session=await loadDocumentSession(base,id,1,{onProgress:(done,total)=>progress.push([done,total])});
