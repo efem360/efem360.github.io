@@ -116,3 +116,16 @@ console.log('PASS: verified badge dates retain only same-tier history; invalid a
  active=Array.from({length:501},(_,i)=>({...source,personId:'person'+i}));assert.equal(open('person1','tr').ok,false);
 }
 console.log('PASS: one-request exact bundled bytes, sanitized complete catalogue, strict route/no-match/duplicate handling, limits and final source/render recheck');
+
+for(const [label,expected] of [['Teknik belge','technical'],['Katılım belgesi','participation'],['Sertifika','certificate'],['Onur belgesi','honor'],['Diğer belge','other'],['', 'other'],['__proto__','other']]){
+ const r=rows([],[[...doc,label]])[0];assert.equal(r.category,expected);const legacy=sandbox.publicCatalogue([r]);assert.equal('category' in legacy.certificates[0],false);const modern=sandbox.publicCatalogue([r],true);assert.equal(modern.certificates[0].category,expected);assert(!JSON.stringify(modern).includes('drive.google.com'));
+}
+console.log('PASS: document category allowlist, legacy catalogue unchanged, no private link');
+
+const institution=sandbox.registryRows([['1','Atatürk Üniversitesi','https://efem360.github.io/assets/badges/institutions/1.webp',true],['2','Not public','secret',false],['other-2','Diğer 2 – Teknik','Hazır tasarım',true]]);
+const source=rows([],[[...doc,'Onur belgesi','Atatürk Üniversitesi']])[0];
+assert.equal(sandbox.publicCatalogue([source],true,institution).certificates[0].icon.src,'/assets/badges/institutions/1.webp');
+assert.equal(sandbox.publicCatalogue([source]).certificates[0].icon,undefined);
+assert.equal(institution.has('Not public'),false);
+assert.equal(sandbox.registryRows([['1','A','x',true],['1','B','x',true]]).size,0);
+console.log('PASS: named registry, published only, duplicate codes excluded, no legacy changes');

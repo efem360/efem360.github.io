@@ -103,11 +103,11 @@ const previewError=previewErrors[lang]||previewErrors[location.pathname.split("/
 async function configAndClient(){
  const r=await fetch("/cv/sources.json",{cache:"no-store",credentials:"omit"});
  if(!r.ok)throw Error("Config unavailable");
- return {config:await r.json(),client:await import("/cv/catalog-client.mjs?v=protected1")};
+ return {config:await r.json(),client:await import("/cv/catalog-client.mjs?v=doccategories1")};
 }
 async function refreshDocuments(){
  if(active!=="documents"||docLoading)return;docLoading=true;if(!docLoaded||docError){docError=false;render()}
- try{const {config,client}=await configAndClient(),cat=await client.loadCatalog(config);
+ try{const {config,client}=await configAndClient(),cat=await client.loadCatalog(config,{documentCategories:true});
   const next=cat.certificates.map(d=>({...d,base:cat.base,remote:true}));
   const stamp=JSON.stringify(next);const first=!docLoaded;docLoaded=true;docError=false;if(first||stamp!==docStamp){docStamp=stamp;documents=next;if(active==="documents")render()}
  }catch{docError=true;docLoaded=false;documents=[];docStamp="error";if(active==="documents")render()}finally{docLoading=false}
@@ -129,14 +129,23 @@ async function refreshBadges(){
  }catch{/* preserve the last verified display on temporary upstream failure */}finally{badgeLoading=false}
 }
 async function previewBlob(record,n=1){
- const {loadPage}=await import("/cv/catalog-client.mjs?v=protected1");
+ const {loadPage}=await import("/cv/catalog-client.mjs?v=doccategories1");
  return loadPage(record.base,record.id,n);
 }
 const make=(tag,cls,txt)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(txt)e.textContent=txt;return e};
-const css=make("link");css.rel="stylesheet";css.href="/assets/badges.css?v=20270101docpreview6";document.head.append(css);
+const css=make("link");css.rel="stylesheet";css.href="/assets/badges.css?v=20270101doccategories1";document.head.append(css);
 const panel=make("section","verified-badges");panel.hidden=true;panel.setAttribute("aria-labelledby","verified-badges-title");const top=make("div","verified-badges-top");const title=make("h3","verified-badges-title",locale[0]);title.id="verified-badges-title";top.append(title);
 const controls=make("div","verified-badges-tabs");controls.setAttribute("role","group");controls.setAttribute("aria-label",locale[0]);const select=make("select","verified-badges-select");select.setAttribute("aria-label",locale[0]);const mobileFilter=make("div","verified-badges-mobile-filter");const mobileIcon=make("img","verified-filter-icon");mobileIcon.alt="";mobileIcon.width=14;mobileIcon.height=14;mobileIcon.hidden=true;mobileFilter.append(mobileIcon,select);top.append(controls,mobileFilter);
 const platforms={google:"Google Developer",github:"GitHub",documents:locale[2]};const brand={google:"/assets/badges/google-brand.png",github:"/assets/badges/github-brand.svg",documents:"/assets/badges/document-icon.svg"};const filters=[["all",locale[1]],["google","Google Developer"],["github","GitHub"],["documents",locale[2]]];const row=make("div","verified-badges-row");row.setAttribute("aria-live","polite");panel.append(top,row);
+// Viewed document state is private to this browser, never sent to a server.
+const documentSeenKey="portfolio.documents.seen.v1";
+const documentSeen=new Set();
+try{const stored=JSON.parse(localStorage.getItem(documentSeenKey)||"[]");if(Array.isArray(stored))for(const id of stored.slice(-500))if(typeof id==="string"&&/^[a-f0-9]{32}$/.test(id))documentSeen.add(id)}catch{}
+function markDocumentSeen(record,button){
+ if(record.platform!=="documents"||!record.remote||!/^[a-f0-9]{32}$/.test(record.id))return;
+ documentSeen.add(record.id);button.dataset.seen="true";
+ try{localStorage.setItem(documentSeenKey,JSON.stringify([...documentSeen].slice(-500)))}catch{}
+}
 let active="all",opened=null,closeTimer=null;const mouse=matchMedia("(hover:hover) and (pointer:fine)");
 function close(){clearTimeout(closeTimer);if(opened){if(opened.objectURL)URL.revokeObjectURL(opened.objectURL);opened.el.remove();opened.button.setAttribute("aria-expanded","false");opened.button.removeAttribute("aria-describedby");opened=null;}}
 function position(){if(!opened)return;const pop=opened.el,a=opened.button.getBoundingClientRect(),r=pop.getBoundingClientRect(),space=innerWidth-8-a.right;pop.classList.remove("left","below","above");let px=space>=r.width+10?a.right+10:a.left-r.width-10,py=a.top+(a.height-r.height)/2;if(px<8){px=Math.max(8,Math.min(innerWidth-r.width-8,a.left+(a.width-r.width)/2));if(a.bottom+r.height+10<=innerHeight-8){py=a.bottom+10;pop.classList.add("below")}else{py=a.top-r.height-10;pop.classList.add("above")}}else if(px<a.left)pop.classList.add("left");py=Math.max(8,Math.min(innerHeight-r.height-8,py));pop.style.left=px+"px";pop.style.top=py+"px";}
@@ -172,13 +181,13 @@ function open(button,record,sticky=false){
     if(opened!==token||current!==seq)return;
     if(!cache.has(page)&&cacheBytes+blob.size<=8*1024*1024){cache.set(page,blob);cacheBytes+=blob.size}
     if(token.objectURL)URL.revokeObjectURL(token.objectURL);token.objectURL=URL.createObjectURL(blob);
-    im.onload=()=>{if(opened!==token||current!==seq)return;loader.hidden=true;im.hidden=false;pop.removeAttribute("aria-busy");position()};
+    im.onload=()=>{if(opened!==token||current!==seq)return;loader.hidden=true;im.hidden=false;pop.removeAttribute("aria-busy");markDocumentSeen(record,button);position()};
     im.onerror=()=>{if(opened===token&&current===seq)fail()};im.src=token.objectURL;
    }catch{if(opened===token&&current===seq)fail()}
   };
   // Fetch the validated manifest and first protected WebP simultaneously.
   // This is faster for previews than collecting a whole multi-page bundle.
-  import("/cv/catalog-client.mjs?v=protected1").then(client=>Promise.all([client.loadManifest(record.base,record.id),client.loadPage(record.base,record.id,1)])).then(([m,first])=>{
+  import("/cv/catalog-client.mjs?v=doccategories1").then(client=>Promise.all([client.loadManifest(record.base,record.id),client.loadPage(record.base,record.id,1)])).then(([m,first])=>{
    if(opened!==token)return;total=m.pages;
    if(total>1){
     const nav=make("div","verified-badge-popover-description");const prev=make("button","","‹"),next=make("button","","›"),status=make("span","","1 / "+total);
@@ -193,9 +202,12 @@ function open(button,record,sticky=false){
  pop.addEventListener("pointerenter",()=>clearTimeout(closeTimer));pop.addEventListener("pointerleave",()=>deferClose());
 }
 function deferClose(){clearTimeout(closeTimer);closeTimer=setTimeout(()=>{if(opened&&!opened.sticky&&document.activeElement!==opened.button)close()},180)}
-function activate(record){const b=make("button","verified-badge "+record.platform);b.type="button";b.setAttribute("aria-label",(platforms[record.platform]||"")+" · "+record.title);b.title=(platforms[record.platform]||"")+" · "+record.title;b.setAttribute("aria-expanded","false");b.setAttribute("aria-haspopup","dialog");if(record.image){const i=make("img");i.src=record.image;i.referrerPolicy="no-referrer";i.alt="";i.width=40;i.height=40;b.append(i);const mark=badgeMark(record);if(mark){const count=make("span","verified-badge-mark",mark);count.setAttribute("aria-hidden","true");b.append(count)}}else b.textContent="▤";b.addEventListener("pointerenter",()=>{if(mouse.matches)open(b,record)});b.addEventListener("pointerleave",deferClose);b.addEventListener("focus",()=>{if(mouse.matches)open(b,record)});b.addEventListener("blur",deferClose);b.addEventListener("click",()=>{if(opened?.button===b&&opened.sticky)close();else open(b,record,true)});return b}
+const documentIcons={technical:"/assets/badges/document-technical.svg",participation:"/assets/badges/document-participation.svg",certificate:"/assets/badges/document-certificate.svg",honor:"/assets/badges/document-honor.svg",other:"/assets/badges/document-participation.svg"};
+const generalIcons={"other-1":"participation","other-2":"technical","other-3":"certificate"};
+function documentVisual(doc){const category=generalIcons[doc.icon?.code]||doc.category||"other";return {category,image:doc.icon?.src||documentIcons[category]||documentIcons.other,institution:!!doc.icon?.src,institutionName:doc.institution||""}}
+function activate(record){const b=make("button","verified-badge "+record.platform);if(record.platform==="documents"){b.dataset.category=Object.hasOwn(documentIcons,record.category)?record.category:"other";b.dataset.seen=documentSeen.has(record.id)?"true":"false";if(record.institution)b.classList.add("institution-logo")}b.type="button";const label=(platforms[record.platform]||"")+" · "+record.title+(record.institutionName?" · "+record.institutionName:"");b.setAttribute("aria-label",label);b.title=label;b.setAttribute("aria-expanded","false");b.setAttribute("aria-haspopup","dialog");if(record.image){const i=make("img");i.src=record.image;if(record.institution)i.addEventListener("error",()=>{b.classList.remove("institution-logo");i.src=documentIcons[record.category]||documentIcons.other},{once:true});i.referrerPolicy="no-referrer";i.alt="";i.width=40;i.height=40;b.append(i);const mark=badgeMark(record);if(mark){const count=make("span","verified-badge-mark",mark);count.setAttribute("aria-hidden","true");b.append(count)}}else b.textContent="▤";b.addEventListener("pointerenter",()=>{if(mouse.matches)open(b,record)});b.addEventListener("pointerleave",deferClose);b.addEventListener("focus",()=>{if(mouse.matches)open(b,record)});b.addEventListener("blur",deferClose);b.addEventListener("click",()=>{if(opened?.button===b&&opened.sticky)close();else open(b,record,true)});return b}
 function render(){close();row.replaceChildren();for(const platform of ["google","github"]){if(active!=="all"&&active!==platform)continue;const records=sourceBadges[platform]??fixedRecords.filter(b=>b.platform===platform);for(const record of records)row.append(activate(record))}
-if(active==="documents")for(const doc of documents)row.append(activate({platform:"documents",title:doc.title,id:doc.id,base:doc.base,description:doc.description,remote:true,image:"/assets/badges/document-icon.svg"}));if(active==="documents"&&!documents.length){
+if(active==="documents")for(const doc of documents)row.append(activate({platform:"documents",title:doc.title,id:doc.id,base:doc.base,description:doc.description,remote:true,...documentVisual(doc)}));if(active==="documents"&&!documents.length){
  if(!docLoaded&&!docError){
   const dots=make("div","verified-doc-list-loading");dots.setAttribute("role","status");dots.setAttribute("aria-label",lang==="tr"?"Belgeler yükleniyor…":lang==="en"?"Loading documents…":locale[2]+"…");
   for(let i=0;i<3;i++){const dot=make("span");dot.setAttribute("aria-hidden","true");dots.append(dot)}row.append(dots);
