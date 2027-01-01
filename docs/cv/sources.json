@@ -1,6 +1,3 @@
 {
-  "tr": null,
-  "en": null,
-  "catalogEndpoint": "https://script.google.com/macros/s/AKfycbzlA4f1EwhlmtOMNjmnGzjBCy4vMUjio0ju62anjkLY3i8d7KWm2kK6eWSapb0EQ0es2Q/exec",
-  "drivePublicApiKey": null
+  "secureApiBase": null
 }
