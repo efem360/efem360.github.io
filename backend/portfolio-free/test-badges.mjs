@@ -34,3 +34,8 @@ assert.match(source,/im\.onload=\(\)=>\{if\(opened!==token\|\|current!==seq\)ret
 const css=fs.readFileSync(new URL('../../docs/assets/badges.css',import.meta.url),'utf8');
 assert.match(css,/\.verified-document-preview\[hidden\],\.verified-document-loading\[hidden\]\{display:none!important\}/);
 console.log('PASS: normal document icon, hidden image during loading, concurrent first-page request and accessible loading surface');
+assert.match(source,/docLoaded=false/);
+assert.match(source,/if\(!docLoaded&&!docError\)/);
+assert.match(source,/for\(let i=0;i<3;i\+\+\)/);
+assert.match(source,/const first=!docLoaded;docLoaded=true/);
+console.log('PASS: unknown catalogue shows three loading dots, true empty state only after response');
