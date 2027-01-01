@@ -95,7 +95,14 @@ function singleFile(folder,name){
 function trashCache(fid){try{checkedFolder(fid).setTrashed(true)}catch(_){}}
 function pending(r){const m=readReady(r.id);return !m||m.version!==r.version}
 function badgeState(){try{return JSON.parse(P().getProperty('BADGE_META')||'null')}catch(_){return null}}
-function badgeDue(){const b=badgeState();return !b||!Number.isFinite(b.at)||Date.now()-b.at>10*60*1000}
+const BADGE_INTERVAL_MS=24*60*60*1000;
+function badgeDue(){const b=badgeState(),attempt=Number(P().getProperty('BADGE_ATTEMPT_AT')||0),last=Math.max(Number.isFinite(b?.at)?b.at:0,Number.isFinite(attempt)?attempt:0);return !last||Date.now()-last>=BADGE_INTERVAL_MS}
+// Claim refresh atomically when an authenticated worker starts. Render jobs
+// also call work, so checking only the visitor dispatch counter is insufficient.
+function claimBadgeRefresh(){
+ const lock=LockService.getScriptLock();if(!lock.tryLock(500))return false;
+ try{if(!badgeDue())return false;P().setProperty('BADGE_ATTEMPT_AT',String(Date.now()));return true}finally{lock.releaseLock()}
+}
 function badgeData(){
  try{const b=badgeState();if(!b||!b.file)return {schemaVersion:1,google:null,github:null};
   const root=privateRoot(),file=DriveApp.getFileById(b.file),parents=file.getParents();let parent=false;
@@ -114,7 +121,7 @@ function dispatch(reason){
   const now=Date.now(),day=new Date(now).toISOString().slice(0,10);
   let s;try{s=JSON.parse(props.getProperty('DISPATCH_STATE')||'{}')}catch(_){s={}}
   if(s.day!==day)s={day,render:0,badges:0,last:0};
-  if(now-(s.last||0)<60000||reason==='badges'&&s.badges>=8||reason==='render'&&s.render>=30)return;
+  if(now-(s.last||0)<60000||reason==='badges'&&s.badges>=1||reason==='render'&&s.render>=30)return;
   s.last=now;s[reason]=(s[reason]||0)+1;props.setProperty('DISPATCH_STATE',JSON.stringify(s));
   const repository=UrlFetchApp.fetch('https://api.github.com/repos/'+repo,{headers:{Authorization:'Bearer '+token,Accept:'application/vnd.github+json'},muteHttpExceptions:true,followRedirects:false});
   if(repository.getResponseCode()!==200)return;const meta=JSON.parse(repository.getContentText());
@@ -174,7 +181,10 @@ function commitBadges(x){
    if(!item||item.platform!==p||!clean(item.id,100)||!clean(item.title,160)||typeof item.image!=='string')continue;
    const pattern=p==='github'?/^https:\/\/github\.githubassets\.com\/assets\/[A-Za-z0-9_.-]+\.(png|webp|svg)$/:/^https:\/\/(?:www\.gstatic\.com|developers\.google\.com)\/(?:googledevelopers\/)?profile\/badges\/[A-Za-z0-9_./-]+\.(svg|png|webp)$/;
    if(!pattern.test(item.image)||item.image.includes('..'))continue;
-   result.push({platform:p,id:item.id,title:item.title,description:clean(item.description,200)||item.title,image:item.image});
+   const saved={platform:p,id:item.id,title:item.title,description:clean(item.description,200)||item.title,image:item.image};
+   if(p==='github'&&typeof item.tier==='string'&&/^x[1-9][0-9]{0,3}$/.test(item.tier))saved.tier=item.tier;
+   if(p==='google'&&Number.isInteger(item.counter)&&item.counter>0&&item.counter<=9999)saved.counter=item.counter;
+   result.push(saved);
   }
   if(result.length===x[p].length)out[p]=result;else out[p]=old[p]||null;
  }
@@ -186,7 +196,7 @@ function commitBadges(x){
 function doPost(e){
  try{
   const x=verifyEnvelope(e);if(!x||typeof x.op!=='string')return fail();
-  if(x.op==='work')return json({ok:true,items:listActive().filter(pending).map(r=>({id:r.id,version:r.version,mime:r.mime})),badgesDue:badgeDue()});
+  if(x.op==='work')return json({ok:true,items:listActive().filter(pending).map(r=>({id:r.id,version:r.version,mime:r.mime})),badgesDue:claimBadgeRefresh()});
   if(x.op==='badges'){commitBadges(x);return json({ok:true})}
   if(x.op==='abort'){
    const f=stageFolder(x.id,x.version,x.run,false),m=readReady(x.id);if(!m||m.folder!==f.getId())trashCache(f.getId());return json({ok:true})

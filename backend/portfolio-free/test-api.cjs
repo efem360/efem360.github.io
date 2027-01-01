@@ -21,3 +21,13 @@ assert.equal(sandbox.verifyEnvelope(e).op,'work');
 assert.throws(()=>sandbox.verifyEnvelope(e));
 const pub=sandbox.publicRow(rows([cv],[])[0]);assert(!JSON.stringify(pub).includes('drive.google.com'));assert(!('link' in pub));
 console.log('PASS: activation, deletion, duplicates, invalid links, public raw request denied, HMAC and replay guard, metadata redaction');
+
+// Badge refresh is a single globally claimed attempt per rolling 24-hour window.
+const DAY=24*60*60*1000;
+props.delete('BADGE_META');props.delete('BADGE_ATTEMPT_AT');
+assert.equal(sandbox.badgeDue(),true);assert.equal(sandbox.claimBadgeRefresh(),true);
+assert.equal(sandbox.claimBadgeRefresh(),false);assert.equal(sandbox.badgeDue(),false);
+props.set('BADGE_ATTEMPT_AT',String(Date.now()-DAY-1000));assert.equal(sandbox.badgeDue(),true);
+props.set('BADGE_META',JSON.stringify({at:Date.now()-60*60*1000}));assert.equal(sandbox.claimBadgeRefresh(),false);
+props.set('BADGE_META',JSON.stringify({at:Date.now()-DAY-1000}));assert.equal(sandbox.claimBadgeRefresh(),true);
+console.log('PASS: daily badge attempt guard including render workers and existing successful badge data');

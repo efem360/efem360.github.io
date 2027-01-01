@@ -1,5 +1,5 @@
 import {safePerson,safeLang,loadCatalog,routeFor,shareURL,DEFAULT_PERSON} from "./catalog-client.mjs?v=loading4";
-import {loadDocumentSession} from "./session-pages.mjs?v=complete5";
+import {loadDocumentSession} from "./session-pages.mjs?v=progress6";
 const $=id=>document.getElementById(id),generic=document.body.dataset.route==="generic",params=new URLSearchParams(location.search);
 const requestedPerson=generic?(params.has("person")?safePerson(params.get("person")):DEFAULT_PERSON):DEFAULT_PERSON;
 const requestedLang=generic?(params.has("lang")?safeLang(params.get("lang")):"tr"):safeLang(document.body.dataset.lang)||"tr";
@@ -11,7 +11,11 @@ function script(path){return new Promise((resolve,reject)=>{const s=document.cre
 function labelUI(){if(!generic)return;const labels=lang==="tr"?{prev:"Önceki sayfa",next:"Sonraki sayfa",minus:"Uzaklaştır",plus:"Yakınlaştır",view:"Yüksek çözünürlüklü okuma",full:"Tam ekran",qr:"QR kodu","turn-left":"Önceki sayfaya dön","turn-right":"Sayfayı çevir"}:{prev:"Previous page",next:"Next page",minus:"Zoom out",plus:"Zoom in",view:"High-resolution reading",full:"Full screen",qr:"QR code","turn-left":"Turn back","turn-right":"Turn page"};for(const [id,v] of Object.entries(labels)){const el=$(id);if(el){el.setAttribute("aria-label",v);el.title=v}}document.body.dataset.pageLabel=lang==="tr"?"Sayfa":"Page";document.body.dataset.read=labels.view;document.body.dataset.flip=lang==="tr"?"Kitap görünümü":"Book view";$("jump").setAttribute("aria-label",document.body.dataset.pageLabel);}
 function selectors(rows,current,target){target.replaceChildren();const people=new Map();for(const r of rows)if(!people.has(r.personId))people.set(r.personId,r.displayName);const mk=(label,options,value,change)=>{const el=document.createElement("select");el.className="catalog-select";el.setAttribute("aria-label",label);for(const [v,t] of options){const o=document.createElement("option");o.value=v;o.textContent=t;el.append(o)}el.value=value;el.onchange=()=>change(el.value);return el};const person=current?.personId||requestedPerson||[...people][0]?.[0];
  if(people.size>1||!current){target.append(mk(messages.person,[...people],people.has(person)?person:[...people][0]?.[0],p=>{const found=rows.find(x=>x.personId===p&&x.language===requestedLang)||rows.find(x=>x.personId===p);if(found)location.href=routeFor(found.personId,found.language,false)}))}
- const same=rows.filter(x=>x.personId===person);if(same.length){const opts=same.map(x=>[x.language,x.language.toUpperCase()]);target.append(mk(messages.language,opts,current?.language||requestedLang,l=>{location.href=routeFor(person,l,!generic)}));}
+ const flags={tr:{file:"tr.svg",label:"Türkçe"},en:{file:"gb.svg",label:"English"}};
+ const same=rows.filter(x=>x.personId===person),currentLang=current?.language||requestedLang;
+ for(const row of same){const a=document.createElement("a"),flag=flags[row.language];a.className="cv-language";a.href=routeFor(person,row.language,!generic);a.setAttribute("aria-label",flag?.label||row.language.toUpperCase());a.title=flag?.label||row.language.toUpperCase();if(current&&row.language===currentLang)a.setAttribute("aria-current","page");
+  if(flag){const img=document.createElement("img");img.src="/assets/flags/"+flag.file;img.alt="";img.width=21;img.height=15;a.append(img)}else a.textContent=row.language.toUpperCase();target.append(a);
+ }
 }
 (async()=>{
  showState(messages.load,true);
@@ -24,7 +28,7 @@ function selectors(rows,current,target){target.replaceChildren();const people=ne
   const deep=location.hash.match(/^#page=([1-9][0-9]*)$/),requestedPage=deep?Number(deep[1]):1;
   // Fetch every validated page before exposing the book. All blob URLs are in
   // session memory, not persistent browser storage or public Drive links.
-  const [sessionResult,...assets]=await Promise.allSettled([loadDocumentSession(catalog.base,row.id,requestedPage,{onProgress:(done,total)=>{$("source-message").textContent=messages.load+" "+done+" / "+total}}),script("vendor/page-flip.2.0.7.min.js"),script("vendor/qrcode.js")]);
+  const [sessionResult,...assets]=await Promise.allSettled([loadDocumentSession(catalog.base,row.id,requestedPage,{onProgress:(done,total)=>{const progress=$("cv-progress"),count=$("cv-progress-count");progress.max=total;progress.value=done;count.textContent=String(done).padStart(2,"0")+" / "+String(total).padStart(2,"0");$("source-message").textContent=messages.load+" "+done+" / "+total}}),script("vendor/page-flip.2.0.7.min.js"),script("vendor/qrcode.js")]);
   if(sessionResult.status!=="fulfilled")throw sessionResult.reason;
   provider=sessionResult.value;
   const failedAsset=assets.find(result=>result.status==="rejected");if(failedAsset)throw failedAsset.reason;
