@@ -31,7 +31,7 @@ def validate_gmh_config(raw):
     for platform,entry in raw.items():
         if entry is None:continue
         field={"firefox":"slug","edge":"crx_id","chrome":"asset_prefix"}[platform]
-        pattern={"firefox":r"[a-z0-9][a-z0-9_-]{0,99}","edge":r"[a-p]{32}","chrome":r"google-master-hub-chrome-[a-z0-9.-]{0,40}"}[platform]
+        pattern={"firefox":r"[a-z0-9][a-z0-9_-]{0,99}","edge":r"[a-p]{32}","chrome":r"(?:google-master-hub-|google-master-hub-chrome-[a-z0-9.-]{0,40})"}[platform]
         if type(entry) is not dict or set(entry)!={"owner",field} or entry["owner"]!=GMH_OWNER or not isinstance(entry[field],str) or not re.fullmatch(pattern,entry[field]):
             raise ValueError("Invalid Google Master Hub listing identity")
         result[platform]=entry
@@ -63,7 +63,9 @@ def parse_gmh_store(key,body,settings):
             raise NonPublicSource("Unverified Edge listing identity")
         return {"active_installs":integer(body["activeInstallCount"]),"ratings":integer(body["ratingCount"])}
     if key=="gmh_chrome":
-        assets=[a for r in body if r["draft"] is False for a in r["assets"] if re.fullmatch(re.escape(settings["chrome"]["asset_prefix"])+r"[A-Za-z0-9.-]+\.zip",a["name"])]
+        prefix=settings["chrome"]["asset_prefix"]
+        pattern=(re.escape(prefix)+r"(?:[0-9][A-Za-z0-9.-]*-chrome|chrome-[A-Za-z0-9.-]+)\.zip" if prefix=="google-master-hub-" else re.escape(prefix)+r"[A-Za-z0-9.-]+\.zip")
+        assets=[a for r in body if r["draft"] is False for a in r["assets"] if re.fullmatch(pattern,a["name"])]
         if not assets or len({a["id"] for a in assets})!=len(assets):raise NonPublicSource("Unverified Google Master Hub Chrome release assets")
         return {"downloads":sum(integer(a["download_count"]) for a in assets)}
     raise ValueError("Unsupported Google Master Hub source")

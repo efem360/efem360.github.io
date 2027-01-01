@@ -33,6 +33,11 @@ class PublicStatsTest(unittest.TestCase):
         self.assertEqual(stats.parse_gmh_store("gmh_firefox",data,valid),{"daily_users":0,"weekly_downloads":7})
         with self.assertRaises(stats.NonPublicSource):stats.parse_gmh_store("gmh_firefox",{**data,"authors":[{"username":"other"}]},valid)
 
+    def test_google_chrome_real_package_names_exclude_other_assets(self):
+        settings={"chrome":{"owner":"efem360","asset_prefix":"google-master-hub-"}}
+        body=[{"draft":False,"assets":[{"id":1,"name":"google-master-hub-0.1.0-chrome.zip","download_count":1},{"id":2,"name":"google-master-hub-0.1.0-dev1-source.zip","download_count":100},{"id":3,"name":"google-master-hub-0.1.0-firefox-unsigned.xpi","download_count":100}]}]
+        self.assertEqual(stats.parse_gmh_store("gmh_chrome",body,settings),{"downloads":1})
+
     def test_private_repository_prevents_traffic_and_release_requests(self):
         for suffix in ("_releases","_traffic"):
             calls=[]
