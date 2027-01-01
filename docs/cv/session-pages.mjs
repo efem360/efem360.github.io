@@ -3,8 +3,8 @@ import {loadOpeningPage,loadPage} from './catalog-client.mjs?v=loading4';
 // Blobs are held in this page's memory only. Keep the full document available
 // for navigation, but bound parallelism and compressed memory on mobile.
 export async function loadDocumentSession(base,id,requestedPage=1,{concurrency=3,maxBytes=96*1024*1024,onProgress=()=>{}}={}){
- const opening=await loadOpeningPage(base,id,requestedPage),{manifest,index}=opening;
  if(!Number.isInteger(concurrency)||concurrency<1||concurrency>4||!Number.isSafeInteger(maxBytes)||maxBytes<1)throw Error('Invalid document session limits');
+ const opening=await loadOpeningPage(base,id,requestedPage),{manifest,index}=opening;
  const blobs=new Array(manifest.pages);blobs[index]=opening.page;
  let bytes=opening.page.size,completed=1,cursor=0,failure;
  if(bytes>maxBytes)throw Error('Document too large');
