@@ -1,4 +1,5 @@
-import {safePerson,safeLang,loadCatalog,loadOpeningPage,loadPage,routeFor,shareURL,DEFAULT_PERSON} from "./catalog-client.mjs?v=loading4";
+import {safePerson,safeLang,loadCatalog,routeFor,shareURL,DEFAULT_PERSON} from "./catalog-client.mjs?v=loading4";
+import {loadDocumentSession} from "./session-pages.mjs?v=complete5";
 const $=id=>document.getElementById(id),generic=document.body.dataset.route==="generic",params=new URLSearchParams(location.search);
 const requestedPerson=generic?(params.has("person")?safePerson(params.get("person")):DEFAULT_PERSON):DEFAULT_PERSON;
 const requestedLang=generic?(params.has("lang")?safeLang(params.get("lang")):"tr"):safeLang(document.body.dataset.lang)||"tr";
@@ -12,40 +13,31 @@ function selectors(rows,current,target){target.replaceChildren();const people=ne
  if(people.size>1||!current){target.append(mk(messages.person,[...people],people.has(person)?person:[...people][0]?.[0],p=>{const found=rows.find(x=>x.personId===p&&x.language===requestedLang)||rows.find(x=>x.personId===p);if(found)location.href=routeFor(found.personId,found.language,false)}))}
  const same=rows.filter(x=>x.personId===person);if(same.length){const opts=same.map(x=>[x.language,x.language.toUpperCase()]);target.append(mk(messages.language,opts,current?.language||requestedLang,l=>{location.href=routeFor(person,l,!generic)}));}
 }
-function note(){let n=$("render-message");if(!n){n=document.createElement("p");n.id="render-message";n.setAttribute("role","status");n.className="render-message";document.querySelector(".stage").append(n)}n.textContent=messages.page;setTimeout(()=>n.remove(),4000);}
-function makeProvider(base,id,numPages,openingIndex,openingPage){
- const cached=new Map([[openingIndex,URL.createObjectURL(openingPage)]]),pending=new Map();let queue=Promise.resolve();
- async function render(i){return URL.createObjectURL(await loadPage(base,id,i+1))}
- function ensure(i){
-  if(!Number.isInteger(i)||i<0||i>=numPages)return Promise.reject(Error("Invalid page"));
-  if(cached.has(i))return Promise.resolve(cached.get(i));
-  if(pending.has(i))return pending.get(i);
-  const job=queue.then(()=>render(i)).then(url=>{cached.set(i,url);return url}).catch(e=>{note();throw e}).finally(()=>pending.delete(i));
-  pending.set(i,job);queue=job.catch(()=>{});return job;
- }
- function prune(keep){
-  const set=new Set(keep);for(const [i,url] of cached){if(!set.has(i)){for(const el of document.querySelectorAll(".paper img[data-page]"))if(Number(el.dataset.page)===i+1&&el.getAttribute("src")===url)el.removeAttribute("src");URL.revokeObjectURL(url);cached.delete(i)}}
- }
- addEventListener("pagehide",()=>{for(const url of cached.values())URL.revokeObjectURL(url);cached.clear()},{once:true});
- return {ensure,prune};
-}
 (async()=>{
  showState(messages.load,true);
+ let provider;
  try{
   const config=await fetch(new URL("sources.json",base),{cache:"no-store",credentials:"omit"});if(!config.ok)throw Error("Config unavailable");
   const catalog=await loadCatalog(await config.json());labelUI();const row=catalog.cvs.find(x=>x.personId===requestedPerson&&x.language===requestedLang);
   if(!row){showState(catalog.cvs.length?messages.choose:messages.pending);if(catalog.cvs.length){const box=document.createElement("div");box.className="source-selectors";$("source-state").append(box);selectors(catalog.cvs,null,box)}return}
   const nav=document.querySelector(".reader-links nav");selectors(catalog.cvs,row,nav);document.title=row.title+" | "+row.displayName;document.querySelector("h1").textContent=row.title;window.cvShareURL=page=>shareURL(row.personId,row.language,page,!generic);
   const deep=location.hash.match(/^#page=([1-9][0-9]*)$/),requestedPage=deep?Number(deep[1]):1;
-  const [opening]=await Promise.all([loadOpeningPage(catalog.base,row.id,requestedPage),script("vendor/page-flip.2.0.7.min.js"),script("vendor/qrcode.js")]);
-  const {pages:numPages,width,height}=opening.manifest,wanted=opening.index;
-  const provider=makeProvider(catalog.base,row.id,numPages,wanted,opening.page);window.cvPageProvider=provider;
+  // Fetch every validated page before exposing the book. All blob URLs are in
+  // session memory, not persistent browser storage or public Drive links.
+  const [sessionResult,...assets]=await Promise.allSettled([loadDocumentSession(catalog.base,row.id,requestedPage,{onProgress:(done,total)=>{$("source-message").textContent=messages.load+" "+done+" / "+total}}),script("vendor/page-flip.2.0.7.min.js"),script("vendor/qrcode.js")]);
+  if(sessionResult.status!=="fulfilled")throw sessionResult.reason;
+  provider=sessionResult.value;
+  const failedAsset=assets.find(result=>result.status==="rejected");if(failedAsset)throw failedAsset.reason;
+  const {pages:numPages,width,height}=provider.manifest,wanted=provider.index;
+  window.cvPageProvider=provider;
+  addEventListener("pagehide",()=>provider.close(),{once:true});
+  addEventListener("pageshow",e=>{if(e.persisted)location.reload()});
   const book=$("book"),label=document.body.dataset.pageLabel,title=document.querySelector("h1").textContent;
-  for(let i=1;i<=numPages;i++){const box=document.createElement("div");box.className="paper";const image=document.createElement("img");image.dataset.page=String(i);image.width=width;image.height=height;image.alt=title+" – "+label+" "+i;image.draggable=false;box.append(image);book.append(box);}
-  // Only the opening page is primed; remaining pages still load on demand.
-  book.children[wanted].querySelector("img").src=await provider.ensure(wanted);
+  for(let i=1;i<=numPages;i++){const box=document.createElement("div");box.className="paper";const image=document.createElement("img");image.dataset.page=String(i);image.width=width;image.height=height;image.alt=title+" – "+label+" "+i;image.draggable=false;image.src=await provider.ensure(i-1);box.append(image);book.append(box);}
+  // Decode the opening view; later flips use the already fetched full raster set.
+  const first=book.children[wanted].querySelector("img");if(first.decode)await first.decode();
   $("source-state").hidden=true;document.querySelector(".reader").hidden=false;
   await script("reader.js?v=remote1");
- }catch(err){showState(messages.fail);console.warn("CV source unavailable",err?.name||"Error",Number(err?.status)||0,err?.reason||"");}
+ }catch(err){provider?.close();showState(messages.fail);console.warn("CV source unavailable",err?.name||"Error",Number(err?.status)||0,err?.reason||"");}
 })();
 
