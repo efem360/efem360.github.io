@@ -211,3 +211,21 @@ console.log('PASS: one combined preview, no private metadata; revocation, render
  for(const hidden of ['Fixture doc','Private fixture description','TESTonly','fileId','description'])assert(!JSON.stringify(result).includes(hidden));
 }
 console.log('PASS: immediate institution hint is deduplicated public branding only, no document contents/metadata');
+{
+ const id='e'.repeat(32),version='b'.repeat(24),folder='fixture-private-folder',r={...rows([cv],[])[0],id,version,f:{private:'value'}};
+ const ready={folder,version,pages:1,width:1000,height:1400};let changed=false;
+ sandbox.listActive=()=>[r];
+ sandbox.institutionRegistry=()=>new Map();
+ sandbox.readReady=()=>changed?{...ready,version:'c'.repeat(24)}:ready;
+ sandbox.checkedFolder=()=>({getName:()=> 'pv-'+id+'-'+version+'-'+'a'.repeat(24)});
+ sandbox.activeSource=(requested,ver)=>{if(requested!==id||ver&&ver!==version)throw Error('changed');return r};
+ sandbox.manifest=()=>ready;
+ sandbox.singleFile=()=>({getMimeType:()=> 'image/webp',getSize:()=>15,getBlob:()=>({getBytes:()=>[...Buffer.from('RIFF1234WEBPabc')]})});
+ const records=sandbox.edgeCatalogue(),revision=records[0].revision;assert.match(revision,/^[a-f0-9]{32}$/);
+ assert(!JSON.stringify(records).includes(folder));assert(!JSON.stringify(records).includes('drive.google.com'));assert(!JSON.stringify(records).includes('"f":'));
+ assert.equal(sandbox.edgePage({id,revision,n:1}).mime,'image/webp');
+ assert.throws(()=>sandbox.edgePage({id,revision:'0'.repeat(32),n:1}));
+ changed=true;assert.throws(()=>sandbox.edgePage({id,revision,n:1}));
+ assert.equal(sandbox.doPost({postData:{contents:JSON.stringify({op:'edgeCatalog'})}}).ok,false);
+}
+console.log('PASS: signed edge sync records contain only public metadata and opaque revisions; changed render and unauthenticated POST denied');

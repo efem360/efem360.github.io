@@ -140,3 +140,11 @@ console.log("PASS: real revision check on every reopen, browser cache skips rast
  await assert.rejects(()=>loadInstitutionSummary(conf));
 }
 console.log('PASS: public logo hint strict metadata schema; no private source fields');
+{
+ const edge='https://efem360-portfolio-preview.kemalkalender18.workers.dev/api',cfg={...conf,edgeEnabled:true,edgeEndpoint:edge};
+ let calls=[];
+ globalThis.fetch=async url=>{calls.push(new URL(url).origin);if(url.startsWith(edge))return response({ok:false});return response({ok:true,schemaVersion:3,cvs:[],certificates:[]})};
+ assert.equal((await loadCatalog(cfg)).base,endpoint);assert.equal(calls.length,2);
+ assert.equal(apiBase({...cfg,edgeEndpoint:'https://evil.example/api'}),endpoint);
+}
+console.log('PASS: opt-in exact edge host only; unavailable edge falls back to protected source');

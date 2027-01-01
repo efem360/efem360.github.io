@@ -1,4 +1,5 @@
 const BASE="https://efem360.github.io";
+const EDGE="https://efem360-portfolio-preview.kemalkalender18.workers.dev/api";
 export const DEFAULT_PERSON="kemal";
 export function safePerson(value){let s=String(value??"").trim().toLowerCase();return /^[a-z0-9][a-z0-9-]{0,39}$/.test(s)?s:null}
 export function safeLang(value){let s=String(value??"").trim().toLowerCase();if(s==="kh")s="km";return /^[a-z]{2,3}(?:-[a-z0-9]{2,8}){0,2}$/.test(s)?s:null}
@@ -27,8 +28,9 @@ async function rasterCache(key){
 }
 export function apiBase(config){
  const value=config?.protectedScriptEndpoint;
+ if(value===EDGE)return EDGE;
  if(typeof value!=="string"||!/^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/.test(value))throw Error("Protected API not configured");
- return value;
+ return config?.edgeEnabled===true&&config?.edgeEndpoint===EDGE?EDGE:value;
 }
 export function safeDocumentCategory(value){return ['technical','participation','certificate','honor','other'].includes(value)?value:'other'}
 export function safeInstitutionIcon(x){
@@ -65,13 +67,15 @@ function endpoint(base,op,args={}){
 }
 async function getJSON(url,max=512000){
  const r=await fetch(url,{credentials:"omit",cache:"no-store",redirect:"follow",referrerPolicy:"no-referrer"});
- if(r.url){const u=new URL(r.url);if(u.protocol!=="https:"||!["script.google.com","script.googleusercontent.com"].includes(u.hostname))throw Error("Unexpected API redirect")}
+ if(r.url){const u=new URL(r.url);if(u.protocol!=="https:"||(!["script.google.com","script.googleusercontent.com"].includes(u.hostname)&&u.origin+u.pathname!==EDGE))throw Error("Unexpected API redirect")}
  if(!r.ok||!/^application\/json(?:;|$)/i.test(r.headers.get("content-type")||""))throw Error("Protected API unavailable");
  const raw=await r.text();if(raw.length>max)throw Error("Response too large");
  const data=JSON.parse(raw);if(data?.ok!==true)throw Error("Protected API unavailable");return data;
 }
 export async function loadCatalog(config,{documentCategories=false}={}){
- const base=apiBase(config);const cat=normalizeCatalogue(await getJSON(endpoint(base,"catalog",documentCategories?{documentCategories:1}:{}),2000000));return {...cat,base};
+ const base=apiBase(config);try{
+ const cat=normalizeCatalogue(await getJSON(endpoint(base,"catalog",documentCategories?{documentCategories:1}:{}),2000000));return {...cat,base};
+ }catch(err){if(base===EDGE&&config.edgeEnabled===true)return loadCatalog({...config,edgeEnabled:false},{documentCategories});throw err}
 }
 export function pageURL(base,id,n){
  if(!safeId(id)||!Number.isInteger(n)||n<1||n>1000)throw Error("Invalid protected page");
@@ -131,7 +135,7 @@ export async function loadOpenDocument(config,person,language){
  let result;const cache=await rasterCache("cv-"+personId+"-"+lang);
  const args={personId,lang,...(cache?{cache:1,...(cache.saved?{known:cache.saved.revision}:{})}:{})};
  try{result=await getJSON(endpoint(base,"open",args),14*1024*1024)}
- catch(err){await cache?.clear();if(err?.message==="Protected API unavailable")return null;throw err}
+ catch(err){await cache?.clear();if(base===EDGE&&config.edgeEnabled===true)return loadOpenDocument({...config,edgeEnabled:false},person,language);if(err?.message==="Protected API unavailable")return null;throw err}
  if(!onlyKeys(result,["ok","mode","catalog","id","manifest","pages","revision"]))throw Error("Unsafe opening response");
  const catalog={...checkedOpenCatalogue(result.catalog),base};
  const matches=catalog.cvs.filter(row=>row.personId===personId&&row.language===lang);
@@ -188,7 +192,7 @@ export async function loadDocumentPreview(base,id){
  return {manifest,page,index:0};
 }
 export async function loadInstitutionSummary(config){
- const result=await getJSON(endpoint(apiBase(config),"institutions"),600000);
+ const base=apiBase(config);let result;try{result=await getJSON(endpoint(base,"institutions"),600000)}catch(err){if(base===EDGE&&config.edgeEnabled===true)return loadInstitutionSummary({...config,edgeEnabled:false});throw err}
  if(!onlyKeys(result,["ok","schemaVersion","institutions"])||result.schemaVersion!==1||!Array.isArray(result.institutions)||result.institutions.length>100)throw Error("Invalid institution summary");
  const seen=new Set(),out=[];
  for(const item of result.institutions){
@@ -199,7 +203,7 @@ export async function loadInstitutionSummary(config){
  }
  return out;
 }
-export async function loadBadges(config){return getJSON(endpoint(apiBase(config),"badges"))}
+export async function loadBadges(config){return getJSON(endpoint(apiBase({...config,edgeEnabled:false}),"badges"))}
 export function genericRoute(person,lang){const p=safePerson(person),l=safeLang(lang);if(!p||!l)throw Error("Invalid route");return "/cv/?person="+encodeURIComponent(p)+"&lang="+encodeURIComponent(l)}
 export function routeFor(person,lang,legacy=false){const p=safePerson(person),l=safeLang(lang);return legacy&&p===DEFAULT_PERSON&&["tr","en"].includes(l)?"/cv/"+l+"/":genericRoute(p,l)}
 export function shareURL(person,lang,page,legacy=false){return BASE+routeFor(person,lang,legacy)+"#page="+Math.max(1,Number(page)||1)}

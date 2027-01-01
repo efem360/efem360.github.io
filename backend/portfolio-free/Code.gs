@@ -403,9 +403,31 @@ function commitBadges(x){
  else f=root.createFile('portfolio-public-badges.json',JSON.stringify(out),MimeType.PLAIN_TEXT);
  P().setProperty('BADGE_META',JSON.stringify({at:Date.now(),file:f.getId()}));
 }
+// HMAC-authenticated synchronization of already published render derivatives.
+// It never transfers originals or source URLs to the edge.
+function edgeCatalogue(){
+ const all=listActive(),registry=institutionRegistry(),publicRows=publicCatalogue(all,true,registry),byId=new Map([...publicRows.cvs,...publicRows.certificates].map(r=>[r.id,r])),records=[];
+ for(const r of all){
+  const m=readReady(r.id);if(!m||m.version!==r.version)continue;
+  try{const f=checkedFolder(m.folder);if(!f.getName().startsWith('pv-'+r.id+'-'+r.version+'-'))continue;
+   records.push({...byId.get(r.id),revision:viewRevision(r,m),manifest:{pages:m.pages,width:m.width,height:m.height}});
+  }catch(_){}
+ }
+ return records;
+}
+function edgePage(x){
+ const r=activeSource(x.id),m=manifest(r),f=checkedFolder(m.folder);
+ if(!validId(x.revision)||x.revision!==viewRevision(r,m)||!f.getName().startsWith('pv-'+r.id+'-'+r.version+'-')||!Number.isInteger(x.n)||x.n<1||x.n>m.pages)throw Error('revision');
+ const image=singleFile(f,pageName(x.n));if(image.getMimeType()!=='image/webp'||image.getSize()>12*1024*1024)throw Error('raster');
+ const bytes=image.getBlob().getBytes();if(!webp(bytes)||bytes.length>12*1024*1024)throw Error('raster');
+ activeSource(r.id,r.version,r.kind);const ready=readReady(r.id);if(!ready||ready.version!==r.version||viewRevision(r,ready)!==x.revision)throw Error('changed');
+ return {mime:'image/webp',data:Utilities.base64Encode(bytes)};
+}
 function doPost(e){
  try{
   const x=verifyEnvelope(e);if(!x||typeof x.op!=='string')return fail();
+  if(x.op==='edgeCatalog')return json({ok:true,records:edgeCatalogue()});
+  if(x.op==='edgePage')return json({ok:true,...edgePage(x)});
   if(x.op==='work')return json({ok:true,items:listActive().filter(pending).map(r=>({id:r.id,version:r.version,mime:r.mime})),badgesDue:claimBadgeRefresh()});
   if(x.op==='badges'){commitBadges(x);return json({ok:true})}
   if(x.op==='abort'){
@@ -443,7 +465,7 @@ function portfolioChanged(e){
   const active=new Set(rows().map(r=>r.id)),props=P(),saved=props.getProperties();
   for(const key of Object.keys(saved)){if(key.startsWith('READY_')&&!active.has(key.slice(6))){const m=readReady(key.slice(6));props.deleteProperty(key);if(m)trashCache(m.folder)}}
   const folders=privateRoot().getFolders();while(folders.hasNext()){const f=folders.next(),match=f.getName().match(/^pv-([a-f0-9]{32})-[a-f0-9]{24}-[a-f0-9]{24}$/);if(match&&!active.has(match[1]))trashCache(f.getId())}
-  if(listActive().some(pending))dispatch('render');
+  if(P().getProperty('PORTFOLIO_EDGE_ENABLED')==='1'||listActive().some(pending))dispatch('render');
  }catch(_){console.warn('Portfolio change unavailable')}
 }
 function installPortfolioTriggers(){
