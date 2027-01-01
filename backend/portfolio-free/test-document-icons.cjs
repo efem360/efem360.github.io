@@ -1,0 +1,22 @@
+const assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs');
+const src=fs.readFileSync(__dirname+'/../../docs/assets/badges.js','utf8');
+const css=fs.readFileSync(__dirname+'/../../docs/assets/badges.css','utf8');
+const state=src.slice(src.indexOf('const documentSeenKey'),src.indexOf('let active="all"'));
+const storage=new Map();const localStorage={getItem:key=>storage.get(key),setItem:(key,val)=>storage.set(key,val)};
+function boot(){const context=vm.createContext({localStorage});vm.runInContext(state,context);return context}
+const ctx=boot(),id='a'.repeat(32),unseen='b'.repeat(32);
+ctx.button={dataset:{seen:'false'}};ctx.id=id;ctx.unseen=unseen;
+assert.equal(vm.runInContext('documentSeen.has(id)',ctx),false);
+vm.runInContext('markDocumentSeen({platform:"github",remote:true,id},button)',ctx);
+assert.equal(ctx.button.dataset.seen,'false');
+vm.runInContext('markDocumentSeen({platform:"documents",remote:true,id},button)',ctx);
+assert.equal(ctx.button.dataset.seen,'true');
+const next=boot();next.id=id;next.unseen=unseen;
+assert.equal(vm.runInContext('documentSeen.has(id)',next),true);
+assert.equal(vm.runInContext('documentSeen.has(unseen)',next),false);
+assert.match(src,/im\.onload=\(\)=>\{if\(opened!==token\|\|current!==seq\)return;[^}]+markDocumentSeen\(record,button\)/);
+assert.doesNotMatch(src,/im\.onerror[^\n]+markDocumentSeen/);
+assert.match(css,/\.verified-badge\.documents::after[^}]+background:conic-gradient/);
+assert.match(css,/\.verified-badge\.documents\[data-seen="true"\]::after\{animation:none/);
+assert.match(css,/\.verified-badge\{[^}]+width:42px;height:42px/);
+console.log('PASS: only successfully decoded documents mark viewed; storage persists; unseen remains active; document-only 42px static gradient ring.');

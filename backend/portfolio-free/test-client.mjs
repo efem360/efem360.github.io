@@ -86,3 +86,14 @@ console.log('PASS: concurrent opening page, deep-link clamp, failure closed, thr
  }
 }
 console.log('PASS: combined route opt-in, one request, exact bytes, unknown/duplicate route, unsupported/size fallback, malformed source and private metadata fail closed');
+
+globalThis.fetch=async url=>{assert.equal(new URL(url).searchParams.get('documentCategories'),'1');return response({ok:true,schemaVersion:3,cvs:[],certificates:[{kind:'document',id,title:'Test',category:'honor'},{kind:'document',id:'a'.repeat(32),title:'Other',category:'https://bad.invalid'}]})};
+assert.deepEqual((await loadCatalog(conf,{documentCategories:true})).certificates.map(x=>x.category),['honor','other']);
+console.log('PASS: opt-in category catalogue and safe fallback');
+
+const {safeInstitutionIcon}=await import('../../docs/cv/catalog-client.mjs');
+assert.deepEqual(safeInstitutionIcon({code:'1',src:'/assets/badges/institutions/1.webp'}),{code:'1',src:'/assets/badges/institutions/1.webp'});
+assert.equal(safeInstitutionIcon({code:'1',src:'https://drive.google.com/private'}),null);
+assert.equal(safeInstitutionIcon({code:'1',src:'data:image/svg+xml;base64,AAAA'}),null);
+assert.deepEqual(safeInstitutionIcon({code:'other-2'}),{code:'other-2'});
+console.log('PASS: named institutional icon paths, safe logo content, generic choices');

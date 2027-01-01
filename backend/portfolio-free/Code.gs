@@ -26,6 +26,10 @@ function sheetRows(sheet,width){
  const linkIndex=sheet.getName()==='CV'?2:1;
  return v.filter((row,i)=>{if(f[i].some(Boolean))return false;const link=rich[i][linkIndex];if(link&&link.getLinkUrl())row[linkIndex]=link.getLinkUrl();return true});
 }
+function documentCategory(value){
+ const categories={'Teknik belge':'technical','Katılım belgesi':'participation','Sertifika':'certificate','Onur belgesi':'honor','Diğer belge':'other'};
+ return Object.prototype.hasOwnProperty.call(categories,value)?categories[value]:'other';
+}
 function parseRows(cvs,docs){
  const out=[],seen={};
  function add(key,r){seen[key]=(seen[key]||0)+1;out.push([key,r])}
@@ -40,14 +44,14 @@ function parseRows(cvs,docs){
   if(!enabled(r[2]))continue;
   const title=clean(r[0]),link=driveLink(r[1]),want=(clean(r[3],12)||'auto').toLowerCase();
   if(!title||!link||!['pdf','image','auto'].includes(want))continue;
-  add('document:'+link.file,{id:digest('doc:'+link.file).slice(0,32),kind:'document',title,description:clean(r[4],1000)||'',link,want});
+  add('document:'+link.file,{id:digest('doc:'+link.file).slice(0,32),kind:'document',title,description:clean(r[4],1000)||'',category:documentCategory(r[5]),iconChoice:clean(r[6],120)||'',link,want});
  }
  return out.filter(([key])=>seen[key]===1).map(([,r])=>r);
 }
 function rows(){
  const ss=SpreadsheetApp.openById(sheetId()),cv=ss.getSheetByName('CV'),docs=ss.getSheetByName('Belgeler');
  if(!cv||!docs)throw Error('sheets');
- return parseRows(sheetRows(cv,Math.min(7,cv.getMaxColumns())),sheetRows(docs,Math.min(5,docs.getMaxColumns())));
+ return parseRows(sheetRows(cv,Math.min(7,cv.getMaxColumns())),sheetRows(docs,Math.min(7,docs.getMaxColumns())));
 }
 function resolve(row){
  const f=row.link.key?DriveApp.getFileByIdAndResourceKey(row.link.file,row.link.key):DriveApp.getFileById(row.link.file);
@@ -146,7 +150,51 @@ function pageName(n){return 'page-'+String(n).padStart(4,'0')+'.webp'}
 function webp(bytes){
  return bytes.length>=12&&[82,73,70,70].every((v,i)=>(bytes[i]&255)===v)&&[87,69,66,80].every((v,i)=>(bytes[8+i]&255)===v)
 }
-function publicCatalogue(all){return {schemaVersion:3,cvs:all.filter(r=>r.kind==='cv').map(publicRow),certificates:all.filter(r=>r.kind==='document').map(publicRow)}}
+// Only explicitly published public branding assets; certificate source links stay private.
+function registryRows(values){
+ const names=new Map(),codes=new Map();
+ for(const row of values){
+  const code=String(row[0]??'').trim(),name=clean(row[1],120),link=clean(row[2],500);
+  if(!name||!link||!enabled(row[3])||!/^(?:[1-9][0-9]{0,5}|other-[123])$/.test(code))continue;
+  const record={code,name,link};names.set(name,names.has(name)?null:record);codes.set(code,codes.has(code)?null:record);
+ }
+ return new Map([...names].filter(([,r])=>r&&codes.get(r.code)===r));
+}
+function institutionRegistry(){
+ try{const sheet=SpreadsheetApp.openById(sheetId()).getSheetByName('Kurum İkonları');if(!sheet||sheet.getLastRow()<2||sheet.getLastRow()>1001)return new Map();
+  const range=sheet.getRange(2,1,sheet.getLastRow()-1,5),values=range.getValues(),formulas=range.getFormulas(),rich=range.getRichTextValues();
+  return registryRows(values.filter((r,i)=>{if(formulas[i].some(Boolean))return false;const l=rich[i][2];if(l&&l.getLinkUrl())r[2]=l.getLinkUrl();return true}));
+ }catch(_){return new Map()}
+}
+function institutionIcon(record){
+ if(!record)return null;
+ if(/^other-[123]$/.test(record.code)&&record.link==='Hazır tasarım')return {code:record.code};
+ const staticPath='/assets/badges/institutions/'+record.code+'.webp';
+ if(record.link==='https://efem360.github.io'+staticPath)return {code:record.code,src:staticPath};
+ // New logos may be explicitly published from Drive. A small checked raster is
+ // cached server-side and returned inline, not as a private Drive URL.
+ const link=driveLink(record.link);if(!link)return null;
+ try{
+  const key='logo:'+digest(record.link).slice(0,32),cache=CacheService.getScriptCache(),cached=cache.get(key);
+  if(cached)return {code:record.code,src:cached};
+  const file=link.key?DriveApp.getFileByIdAndResourceKey(link.file,link.key):DriveApp.getFileById(link.file);
+  const mime=file.getMimeType();if(file.isTrashed()||!['image/png','image/webp'].includes(mime)||file.getSize()<12||file.getSize()>16384)return null;
+  const bytes=file.getBlob().getBytes();if(bytes.length>16384)return null;
+  const png=[137,80,78,71,13,10,26,10].every((v,i)=>(bytes[i]&255)===v);
+  if(mime==='image/png'?!png:!webp(bytes))return null;
+  const src='data:'+mime+';base64,'+Utilities.base64Encode(bytes);cache.put(key,src,600);return {code:record.code,src};
+ }catch(_){return null}
+}
+function publicCatalogue(all,withCategories=false,registry=new Map()){
+ const icons=new Map();let iconBudget=500000;
+ return {schemaVersion:3,cvs:all.filter(r=>r.kind==='cv').map(publicRow),certificates:all.filter(r=>r.kind==='document').map(r=>{
+  const row=publicRow(r);if(!withCategories)return row;row.category=r.category||'other';
+  const record=registry.get(r.iconChoice);if(!record)return row;
+  if(!icons.has(record.code))icons.set(record.code,institutionIcon(record));
+  const icon=icons.get(record.code);if(icon){const size=icon.src?.length||0;if(size<=iconBudget){iconBudget-=size;row.icon=icon;row.institution=record.name}}
+  return row;
+ })};
+}
 function activeCatalogue(){const all=listActive();if(all.some(pending))dispatch('render');return all}
 function bundleData(r,m,f){
  if(!f.getName().startsWith('pv-'+r.id+'-'+r.version+'-'))throw Error('folder mismatch');
@@ -193,7 +241,7 @@ function openDocument(q){
 function doGet(e){
  try{
   const q=e&&e.parameter||{},op=q.op||'catalog';
-  if(op==='catalog')return json({ok:true,...publicCatalogue(activeCatalogue())});
+  if(op==='catalog')return json({ok:true,...publicCatalogue(activeCatalogue(),q.documentCategories==='1',q.documentCategories==='1'?institutionRegistry():new Map())});
   if(op==='badges'){if(badgeDue())dispatch('badges');return json({ok:true,...badgeData()})}
   if(op==='open')return json({ok:true,...openDocument(q)});
   if(!['manifest','page','bundle'].includes(op))return fail();

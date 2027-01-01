@@ -35,3 +35,20 @@
 .verified-doc-list-loading span:nth-child(3){animation-delay:.28s}
 @keyframes document-dot{0%,70%,100%{opacity:.32;transform:translateY(0)}35%{opacity:1;transform:translateY(-3px)}}
 @media(prefers-reduced-motion:reduce){.verified-doc-list-loading span{animation:none;opacity:.8}}
+
+/* Keep document frames at 42px; other badge platforms retain their round shape. */
+.verified-badge.documents{border-radius:8px;background:#173241;border-color:#78cfc7}
+.verified-badge.documents img{border-radius:0}
+.verified-badge.documents[data-category="technical"]{border-radius:9px;background:#112b3a;border-color:#4badb1}
+.verified-badge.documents[data-category="certificate"]{background:#202b43;border-color:#a99ce4}
+.verified-badge.documents[data-category="honor"]{background:#322b24;border-color:#e6ba74}
+
+.verified-badge.documents.institution-logo{border-radius:50%;background:#fff;border-color:#a6b4bb}
+.verified-badge.documents.institution-logo img{width:34px;height:34px;object-fit:contain;max-width:34px;max-height:34px;border-radius:0}
+
+/* Story ring belongs only to documents, not to GitHub/Google badges. */
+.verified-badge.documents{border-radius:50%;border-color:#627687;overflow:visible}
+.verified-badge.documents img{width:34px;height:34px}
+.verified-badge.documents::after{content:"";position:absolute;inset:0;border-radius:50%;padding:2px;pointer-events:none;background:conic-gradient(from 0deg,#ef476f,#ffbf69,#79e5d7,#65b4ff,#ef476f);mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);mask-composite:exclude;animation:none}
+.verified-badge.documents[data-seen="true"]::after{animation:none;background:#526675;opacity:.8}
+@media(prefers-reduced-motion:reduce){.verified-badge.documents::after{animation:none}}

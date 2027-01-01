@@ -9,6 +9,14 @@ export function apiBase(config){
  if(typeof value!=="string"||!/^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/.test(value))throw Error("Protected API not configured");
  return value;
 }
+export function safeDocumentCategory(value){return ['technical','participation','certificate','honor','other'].includes(value)?value:'other'}
+export function safeInstitutionIcon(x){
+ if(!x||typeof x!=="object"||!(/^(?:[1-9][0-9]{0,5}|other-[123])$/).test(x.code))return null;
+ if(/^other-[123]$/.test(x.code)&&x.src===undefined)return {code:x.code};
+ if(typeof x.src!=="string"||x.src.length>23000)return null;
+ if(x.src==="/assets/badges/institutions/"+x.code+".webp"||/^data:image\/(?:png|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(x.src))return {code:x.code,src:x.src};
+ return null;
+}
 export function normalizeCatalogue(cat){
  if(!cat||cat.schemaVersion!==3||!Array.isArray(cat.cvs)||cat.cvs.length>500||!Array.isArray(cat.certificates)||cat.certificates.length>500)throw Error("Invalid protected catalogue");
  const cvs=[],certificates=[],seen=new Set();
@@ -24,7 +32,7 @@ export function normalizeCatalogue(cat){
   if(!x||rejectRaw(x)||x.kind!=="document")throw Error("Unsafe document catalogue");
   const id=safeId(x.id),title=safeText(x.title);
   if(!id||!title||seen.has(id))continue;
-  seen.add(id);certificates.push({id,title,description:safeText(x.description,1000)||""});
+  seen.add(id);certificates.push({id,title,description:safeText(x.description,1000)||"",category:safeDocumentCategory(x.category),icon:safeInstitutionIcon(x.icon),institution:safeText(x.institution,120)||""});
  }
  return {cvs,certificates};
 }
@@ -41,8 +49,8 @@ async function getJSON(url,max=512000){
  const raw=await r.text();if(raw.length>max)throw Error("Response too large");
  const data=JSON.parse(raw);if(data?.ok!==true)throw Error("Protected API unavailable");return data;
 }
-export async function loadCatalog(config){
- const base=apiBase(config);const cat=normalizeCatalogue(await getJSON(endpoint(base,"catalog"),2000000));return {...cat,base};
+export async function loadCatalog(config,{documentCategories=false}={}){
+ const base=apiBase(config);const cat=normalizeCatalogue(await getJSON(endpoint(base,"catalog",documentCategories?{documentCategories:1}:{}),2000000));return {...cat,base};
 }
 export function pageURL(base,id,n){
  if(!safeId(id)||!Number.isInteger(n)||n<1||n>1000)throw Error("Invalid protected page");

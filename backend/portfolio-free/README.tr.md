@@ -30,3 +30,7 @@
 CV: dil kodu (tr/en vb.), başlık, özel Drive PDF linki, yayınla, kişi kodu (kemal/gulsen vb.), görünen ad, açıklama.
 Belgeler: başlık, özel Drive PDF veya PNG/JPG/WebP linki, yayınla, tür (isteğe bağlı; boşsa otomatik tanımlanır), açıklama.
 Linki silmek, satırı silmek veya tiki kaldırmak kaydı bir sonraki katalog/önizleme isteğinde kaldırır; Drive'daki asıl dosyayı silmez. Önceden ziyaretçiye gösterilmiş görüntüler geri alınamaz.
+
+### Belge kategorisi ve kurum ikonları
+
+Belgeler tablosundaki F sütunu (Belge kategorisi) PDF/image biçiminden bağımsızdır; G sütununda kurum adı veya üç hazır "Diğer" tasarımından biri seçilir. Kurum İkonları tablosunda benzersiz bir kod ve kurum adı, logo bağlantısı ve Yayınla onayı tutulur. Önceden hazırlanmış kurum logoları yerel 96×96 WebP dosyalarıdır. Yeni kurum için yalnızca yayınlanması onaylanan 16 KB altı PNG/WebP logo dosyasının Drive bağlantısı kullanılabilir; katalog logo verisini kısa süreli önbellekte tutar, herkese açık PDF/Drive bağlantısı oluşturmaz. Logo yoksa kategori ikonu gösterilir. İSGGM, resmî bakanlık amblemi ve ayrı İSGGM etiketiyle ayırt edilir. Görülmüş belge halkası yalnızca yüklenen ve gerçekten çözümlenen önizlemeler için tarayıcının yerel belleğinde tutulur, sunucuya gönderilmez.
