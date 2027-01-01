@@ -1,0 +1,18 @@
+import assert from 'node:assert/strict';
+import {apiBase,loadCatalog,loadManifest,loadPage} from '../../docs/cv/catalog-client.mjs';
+const endpoint='https://script.google.com/macros/s/TEST_DEPLOYMENT/exec',id='f'.repeat(32),conf={protectedScriptEndpoint:endpoint};
+assert.throws(()=>apiBase({protectedScriptEndpoint:'https://evil.example/macros/s/TEST/exec'}));
+const response=x=>new Response(JSON.stringify(x),{headers:{'content-type':'application/json'}});
+globalThis.fetch=async()=> response({ok:true,schemaVersion:3,cvs:[{kind:'cv',id,personId:'kemal',language:'tr',displayName:'Test',title:'Test'}],certificates:[]});
+assert.equal((await loadCatalog(conf)).cvs.length,1);
+globalThis.fetch=async()=>response({ok:true,schemaVersion:3,cvs:[{kind:'cv',id,personId:'kemal',language:'tr',displayName:'Test',title:'Test',fileId:'private'}],certificates:[]});
+await assert.rejects(()=>loadCatalog(conf));
+globalThis.fetch=async()=>response({ok:true,pages:3,width:1000,height:1400});
+assert.equal((await loadManifest(endpoint,id)).pages,3);
+globalThis.fetch=async()=>response({ok:true,mime:'image/webp',data:btoa('RIFF1234WEBP')});
+assert.equal((await loadPage(endpoint,id,1)).type,'image/webp');
+globalThis.fetch=async()=>response({ok:true,mime:'image/webp',data:btoa('%PDF-1.7')});
+await assert.rejects(()=>loadPage(endpoint,id,1));
+globalThis.fetch=async()=>response({ok:false,error:'unavailable'});
+await assert.rejects(()=>loadPage(endpoint,id,1));
+console.log('PASS: public API allowlist, no raw metadata, PDF rejected, deleted source response fails closed');

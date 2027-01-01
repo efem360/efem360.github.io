@@ -1,0 +1,23 @@
+name: Render private portfolio pages
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: private-portfolio-render
+  cancel-in-progress: false
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Install bounded dependencies
+        run: python -m pip install --disable-pip-version-check -r requirements.txt
+      - name: Process private sources in transient memory
+        env:
+          PORTFOLIO_SCRIPT_URL: ${{ secrets.PORTFOLIO_SCRIPT_URL }}
+          PORTFOLIO_WORKER_SECRET: ${{ secrets.PORTFOLIO_WORKER_SECRET }}
+        run: python worker.py

@@ -1,0 +1,233 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Public GET returns only metadata/raster JSON. Worker POST requires HMAC.
+const MAX_BYTES=25*1024*1024, MAX_PAGES=1000, MAX_PIXELS=12500000;
+const P=()=>PropertiesService.getScriptProperties();
+const json=x=>ContentService.createTextOutput(JSON.stringify(x)).setMimeType(ContentService.MimeType.JSON);
+function fail(){return json({ok:false,error:'unavailable'})}
+const validId=x=>typeof x==='string'&&/^[a-f0-9]{32}$/.test(x);
+const validVersion=x=>typeof x==='string'&&/^[a-f0-9]{24}$/.test(x);
+const validRun=x=>typeof x==='string'&&/^[a-f0-9]{24}$/.test(x);
+const clean=(x,n=160)=>typeof x==='string'&&x.trim()&&x.trim().length<=n&&!x.startsWith('=')?x.trim():null;
+const enabled=x=>x===true||typeof x==='string'&&x.trim().toUpperCase()==='TRUE';
+function hex(bytes){return bytes.map(b=>((b+256)%256).toString(16).padStart(2,'0')).join('')}
+function digest(s){return hex(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,s,Utilities.Charset.UTF_8))}
+function driveLink(x){
+ if(typeof x!=='string'||x.startsWith('='))return null;
+ const m=x.trim().match(/^https:\/\/drive\.google\.com\/(?:file\/d\/([A-Za-z0-9_-]{15,150})(?:\/(?:view|preview)\/?)?|open\?id=([A-Za-z0-9_-]{15,150}))(?:[?&][^#]*)?$/);
+ if(!m)return null;const k=x.match(/[?&]resourcekey=([A-Za-z0-9_-]+)/i);return {file:m[1]||m[2],key:k?k[1]:null};
+}
+function sheetId(){const id=P().getProperty('PORTFOLIO_SHEET_ID');if(!id)throw Error('configuration');return id}
+function sheetRows(sheet,width){
+ const end=sheet.getLastRow();if(end<2)return [];
+ if(end>10001)throw Error('row limit');
+ const r=sheet.getRange(2,1,end-1,width),v=r.getValues(),f=r.getFormulas(),rich=r.getRichTextValues();
+ const linkIndex=sheet.getName()==='CV'?2:1;
+ return v.filter((row,i)=>{if(f[i].some(Boolean))return false;const link=rich[i][linkIndex];if(link&&link.getLinkUrl())row[linkIndex]=link.getLinkUrl();return true});
+}
+function parseRows(cvs,docs){
+ const out=[],seen={};
+ function add(key,r){seen[key]=(seen[key]||0)+1;out.push([key,r])}
+ for(const r of cvs){
+  if(!enabled(r[3]))continue;
+  let language=(clean(r[0],20)||'').toLowerCase();if(language==='kh')language='km';
+  const personId=(clean(r[4],40)||'').toLowerCase(),title=clean(r[1]),displayName=clean(r[5],90),link=driveLink(r[2]);
+  if(!/^[a-z0-9][a-z0-9-]{0,39}$/.test(personId)||!/^[a-z]{2,3}(?:-[a-z0-9]{2,8}){0,2}$/.test(language)||!title||!displayName||!link)continue;
+  add('cv:'+personId+':'+language,{id:digest('cv:'+link.file+':'+personId+':'+language).slice(0,32),kind:'cv',personId,language,title,displayName,description:clean(r[6],1000)||'',link,want:'pdf'});
+ }
+ for(const r of docs){
+  if(!enabled(r[2]))continue;
+  const title=clean(r[0]),link=driveLink(r[1]),want=(clean(r[3],12)||'auto').toLowerCase();
+  if(!title||!link||!['pdf','image','auto'].includes(want))continue;
+  add('document:'+link.file,{id:digest('doc:'+link.file).slice(0,32),kind:'document',title,description:clean(r[4],1000)||'',link,want});
+ }
+ return out.filter(([key])=>seen[key]===1).map(([,r])=>r);
+}
+function rows(){
+ const ss=SpreadsheetApp.openById(sheetId()),cv=ss.getSheetByName('CV'),docs=ss.getSheetByName('Belgeler');
+ if(!cv||!docs)throw Error('sheets');
+ return parseRows(sheetRows(cv,Math.min(7,cv.getMaxColumns())),sheetRows(docs,Math.min(5,docs.getMaxColumns())));
+}
+function resolve(row){
+ const f=row.link.key?DriveApp.getFileByIdAndResourceKey(row.link.file,row.link.key):DriveApp.getFileById(row.link.file);
+ const mime=f.getMimeType(),size=f.getSize();
+ if(f.isTrashed()||f.getSharingAccess()!==DriveApp.Access.PRIVATE||size<1||size>MAX_BYTES)throw Error('unapproved source');
+ const image=['image/png','image/jpeg','image/webp'].includes(mime);
+ if(row.want==='pdf'?mime!=='application/pdf':row.want==='image'?!image:!image&&mime!=='application/pdf')throw Error('type');
+ return {...row,f,mime,version:digest(row.link.file+':'+f.getLastUpdated().getTime()+':'+size).slice(0,24)};
+}
+function activeSource(id,ver){
+ if(!validId(id))throw Error('id');
+ const row=rows().find(x=>x.id===id);if(!row)throw Error('inactive');
+ const r=resolve(row);if(ver&&r.version!==ver)throw Error('changed');
+ return r;
+}
+function listActive(){
+ const out=[];for(const r of rows()){try{out.push(resolve(r))}catch(_){}}
+ return out;
+}
+function privateRoot(){
+ const id=P().getProperty('PORTFOLIO_CACHE_FOLDER_ID');if(!id)throw Error('configuration');
+ const f=DriveApp.getFolderById(id);if(f.isTrashed()||f.getSharingAccess()!==DriveApp.Access.PRIVATE)throw Error('cache sharing');return f;
+}
+function readReady(id){
+ try{const x=JSON.parse(P().getProperty('READY_'+id)||'null');return x&&validVersion(x.version)&&typeof x.folder==='string'&&Number.isInteger(x.pages)&&x.pages>=1&&x.pages<=MAX_PAGES&&Number.isInteger(x.width)&&Number.isInteger(x.height)&&x.width>0&&x.height>0&&x.width*x.height<=MAX_PIXELS?x:null}catch(_){return null}
+}
+function folderName(id,version,run){
+ if(!validId(id)||!validVersion(version)||!validRun(run))throw Error('run');
+ return 'pv-'+id+'-'+version+'-'+run;
+}
+function checkedFolder(fid){
+ const root=privateRoot(),f=DriveApp.getFolderById(fid);
+ if(f.isTrashed()||f.getSharingAccess()!==DriveApp.Access.PRIVATE||!/^pv-[a-f0-9]{32}-[a-f0-9]{24}-[a-f0-9]{24}$/.test(f.getName()))throw Error('folder');
+ let ok=false;const par=f.getParents();while(par.hasNext())if(par.next().getId()===root.getId())ok=true;
+ if(!ok)throw Error('outside cache');return f;
+}
+function stageFolder(id,version,run,create){
+ const root=privateRoot(),name=folderName(id,version,run),it=root.getFoldersByName(name);
+ if(it.hasNext()){const f=it.next();if(it.hasNext())throw Error('duplicate');return checkedFolder(f.getId())}
+ if(!create)throw Error('staging missing');
+ return checkedFolder(root.createFolder(name).getId());
+}
+function singleFile(folder,name){
+ const it=folder.getFilesByName(name);if(!it.hasNext())throw Error('missing');
+ const f=it.next();if(it.hasNext()||f.isTrashed())throw Error('duplicate');return f;
+}
+function trashCache(fid){try{checkedFolder(fid).setTrashed(true)}catch(_){}}
+function pending(r){const m=readReady(r.id);return !m||m.version!==r.version}
+function badgeState(){try{return JSON.parse(P().getProperty('BADGE_META')||'null')}catch(_){return null}}
+function badgeDue(){const b=badgeState();return !b||!Number.isFinite(b.at)||Date.now()-b.at>10*60*1000}
+function badgeData(){
+ try{const b=badgeState();if(!b||!b.file)return {schemaVersion:1,google:null,github:null};
+  const root=privateRoot(),file=DriveApp.getFileById(b.file),parents=file.getParents();let parent=false;
+  while(parents.hasNext())if(parents.next().getId()===root.getId())parent=true;
+  if(!parent||file.getName()!=='portfolio-public-badges.json'||file.isTrashed())throw Error('badges');
+  return JSON.parse(file.getBlob().getDataAsString());
+ }catch(_){return {schemaVersion:1,google:null,github:null}}
+}
+function dispatch(reason){
+ if(!['render','badges'].includes(reason))return;
+ const lock=LockService.getScriptLock();if(!lock.tryLock(500))return;
+ try{
+  const props=P(),repo=props.getProperty('PORTFOLIO_WORKER_REPO'),token=props.getProperty('PORTFOLIO_ACTIONS_TOKEN');
+  // Only the intended private worker; no arbitrary destination.
+  if(repo!=='efem360/portfolio-render-worker'||!token)return;
+  const now=Date.now(),day=new Date(now).toISOString().slice(0,10);
+  let s;try{s=JSON.parse(props.getProperty('DISPATCH_STATE')||'{}')}catch(_){s={}}
+  if(s.day!==day)s={day,render:0,badges:0,last:0};
+  if(now-(s.last||0)<60000||reason==='badges'&&s.badges>=8||reason==='render'&&s.render>=30)return;
+  s.last=now;s[reason]=(s[reason]||0)+1;props.setProperty('DISPATCH_STATE',JSON.stringify(s));
+  const response=UrlFetchApp.fetch('https://api.github.com/repos/'+repo+'/actions/workflows/render.yml/dispatches',{method:'post',headers:{Authorization:'Bearer '+token,Accept:'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'},contentType:'application/json',payload:JSON.stringify({ref:'main'}),muteHttpExceptions:true,followRedirects:false});
+  if(![200,204].includes(response.getResponseCode()))console.warn('Worker dispatch unavailable: '+response.getResponseCode());
+ }catch(_){console.warn('Worker dispatch failed')}finally{lock.releaseLock()}
+}
+function publicRow(r){
+ const redact=x=>x.replace(/https?:\/\/[^\s<>]+/gi,'[link]');
+ const o={id:r.id,kind:r.kind,title:redact(r.title),description:redact(r.description)};
+ if(r.kind==='cv')Object.assign(o,{personId:r.personId,language:r.language,displayName:redact(r.displayName)});
+ return o;
+}
+function manifest(r){
+ const m=readReady(r.id);if(!m||m.version!==r.version){dispatch('render');throw Error('pending')}
+ return m;
+}
+function pageName(n){return 'page-'+String(n).padStart(4,'0')+'.webp'}
+function webp(bytes){
+ return bytes.length>=12&&[82,73,70,70].every((v,i)=>(bytes[i]&255)===v)&&[87,69,66,80].every((v,i)=>(bytes[8+i]&255)===v)
+}
+function doGet(e){
+ try{
+  const q=e&&e.parameter||{},op=q.op||'catalog';
+  if(op==='catalog'){const all=listActive();if(all.some(pending))dispatch('render');return json({ok:true,schemaVersion:3,cvs:all.filter(r=>r.kind==='cv').map(publicRow),certificates:all.filter(r=>r.kind==='document').map(publicRow)})}
+  if(op==='badges'){if(badgeDue())dispatch('badges');return json({ok:true,...badgeData()})}
+  if(!['manifest','page'].includes(op))return fail();
+  const r=activeSource(q.id),m=manifest(r),f=checkedFolder(m.folder);
+  if(op==='manifest')return json({ok:true,pages:m.pages,width:m.width,height:m.height});
+  const n=Number(q.n);if(!Number.isInteger(n)||n<1||n>m.pages)return fail();
+  const image=singleFile(f,pageName(n));if(image.getMimeType()!=='image/webp'||image.getSize()>12*1024*1024)return fail();
+  const bytes=image.getBlob().getBytes();if(!webp(bytes))return fail();
+  activeSource(q.id,r.version); // recheck active state and source version just before return
+  return json({ok:true,mime:'image/webp',data:Utilities.base64Encode(bytes)});
+ }catch(_){return fail()}
+}
+function constantEqual(a,b){if(typeof a!=='string'||typeof b!=='string'||a.length!==b.length)return false;let diff=0;for(let i=0;i<a.length;i++)diff|=a.charCodeAt(i)^b.charCodeAt(i);return diff===0}
+function verifyEnvelope(e){
+ const raw=e&&e.postData&&e.postData.contents;if(typeof raw!=='string'||raw.length>18*1024*1024)throw Error('body');
+ const envelope=JSON.parse(raw),{ts,nonce,data,mac}=envelope;
+ if(!Number.isInteger(ts)||Math.abs(Date.now()/1000-ts)>180||typeof nonce!=='string'||!/^[a-f0-9]{32}$/.test(nonce)||typeof data!=='string'||typeof mac!=='string'||!/^[a-f0-9]{64}$/.test(mac))throw Error('auth');
+ const secret=P().getProperty('PORTFOLIO_WORKER_SECRET');if(!secret||!/^[a-f0-9]{64}$/.test(secret))throw Error('secret');
+ const expected=hex(Utilities.computeHmacSha256Signature(ts+'\n'+nonce+'\n'+data,secret,Utilities.Charset.UTF_8));
+ if(!constantEqual(mac,expected))throw Error('auth');
+ const lock=LockService.getScriptLock();if(!lock.tryLock(3000))throw Error('lock');
+ try{const cache=CacheService.getScriptCache(),k='nonce:'+nonce;if(cache.get(k))throw Error('replay');cache.put(k,'1',240)}finally{lock.releaseLock()}
+ return JSON.parse(data);
+}
+function geometry(x){return Number.isInteger(x.pages)&&x.pages>0&&x.pages<=MAX_PAGES&&Number.isInteger(x.width)&&x.width>0&&Number.isInteger(x.height)&&x.height>0&&x.width*x.height<=MAX_PIXELS}
+function commitBadges(x){
+ const out={schemaVersion:1,google:null,github:null};
+ const old=badgeData();
+ for(const p of ['google','github']){
+  if(!Array.isArray(x[p])){out[p]=old[p]||null;continue}
+  const result=[];for(const item of x[p]){
+   if(!item||item.platform!==p||!clean(item.id,100)||!clean(item.title,160)||typeof item.image!=='string')continue;
+   const pattern=p==='github'?/^https:\/\/github\.githubassets\.com\/assets\/[A-Za-z0-9_.-]+\.(png|webp|svg)$/:/^https:\/\/(?:www\.gstatic\.com|developers\.google\.com)\/(?:googledevelopers\/)?profile\/badges\/[A-Za-z0-9_./-]+\.(svg|png|webp)$/;
+   if(!pattern.test(item.image)||item.image.includes('..'))continue;
+   result.push({platform:p,id:item.id,title:item.title,description:clean(item.description,200)||item.title,image:item.image});
+  }
+  if(result.length===x[p].length)out[p]=result;else out[p]=old[p]||null;
+ }
+ const root=privateRoot();let f;const it=root.getFilesByName('portfolio-public-badges.json');
+ if(it.hasNext()){f=it.next();if(it.hasNext())throw Error('badge duplicate');f.setContent(JSON.stringify(out))}
+ else f=root.createFile('portfolio-public-badges.json',JSON.stringify(out),MimeType.PLAIN_TEXT);
+ P().setProperty('BADGE_META',JSON.stringify({at:Date.now(),file:f.getId()}));
+}
+function doPost(e){
+ try{
+  const x=verifyEnvelope(e);if(!x||typeof x.op!=='string')return fail();
+  if(x.op==='work')return json({ok:true,items:listActive().filter(pending).map(r=>({id:r.id,version:r.version,mime:r.mime})),badgesDue:badgeDue()});
+  if(x.op==='badges'){commitBadges(x);return json({ok:true})}
+  if(x.op==='abort'){
+   const f=stageFolder(x.id,x.version,x.run,false),m=readReady(x.id);if(!m||m.folder!==f.getId())trashCache(f.getId());return json({ok:true})
+  }
+  if(!['source','begin','put','finish'].includes(x.op)||!validVersion(x.version))return fail();
+  const r=activeSource(x.id,x.version);
+  if(x.op==='source'){
+   const raw=r.f.getBlob().getBytes();if(raw.length>MAX_BYTES)throw Error('size');activeSource(x.id,x.version);
+   return json({ok:true,mime:r.mime,data:Utilities.base64Encode(raw)}); // authenticated worker only
+  }
+  if(x.op==='begin'){
+   if(!geometry(x))throw Error('geometry');const f=stageFolder(x.id,x.version,x.run,true);
+   const it=f.getFilesByName('draft.json');if(it.hasNext())throw Error('already started');
+   f.createFile('draft.json',JSON.stringify({pages:x.pages,width:x.width,height:x.height}),MimeType.PLAIN_TEXT);
+   return json({ok:true});
+  }
+  const f=stageFolder(x.id,x.version,x.run,false),m=JSON.parse(singleFile(f,'draft.json').getBlob().getDataAsString());if(!geometry(m))throw Error('geometry');
+  if(x.op==='put'){
+   if(!Number.isInteger(x.n)||x.n<1||x.n>m.pages||typeof x.data!=='string'||x.data.length>16*1024*1024)throw Error('image');
+   const bytes=Utilities.base64Decode(x.data);if(bytes.length>12*1024*1024||!webp(bytes))throw Error('invalid raster');
+   if(f.getFilesByName(pageName(x.n)).hasNext())throw Error('duplicate page');
+   f.createFile(Utilities.newBlob(bytes,'image/webp',pageName(x.n)));return json({ok:true})
+  }
+  for(let n=1;n<=m.pages;n++){const g=singleFile(f,pageName(n));if(g.getMimeType()!=='image/webp')throw Error('incomplete')}
+  const lock=LockService.getScriptLock();if(!lock.tryLock(3000))throw Error('lock');
+  let old;try{activeSource(x.id,x.version);old=readReady(x.id);P().setProperty('READY_'+x.id,JSON.stringify({...m,version:x.version,folder:f.getId()}))}finally{lock.releaseLock()}
+  if(old&&old.folder!==f.getId())trashCache(old.folder);
+  return json({ok:true});
+ }catch(_){return fail()}
+}
+function portfolioChanged(e){
+ if(e&&e.range&&!['CV','Belgeler'].includes(e.range.getSheet().getName()))return;
+ try{
+  const active=new Set(rows().map(r=>r.id)),props=P(),saved=props.getProperties();
+  for(const key of Object.keys(saved)){if(key.startsWith('READY_')&&!active.has(key.slice(6))){const m=readReady(key.slice(6));props.deleteProperty(key);if(m)trashCache(m.folder)}}
+  const folders=privateRoot().getFolders();while(folders.hasNext()){const f=folders.next(),match=f.getName().match(/^pv-([a-f0-9]{32})-[a-f0-9]{24}-[a-f0-9]{24}$/);if(match&&!active.has(match[1]))trashCache(f.getId())}
+  if(listActive().some(pending))dispatch('render');
+ }catch(_){console.warn('Portfolio change unavailable')}
+}
+function installPortfolioTriggers(){
+ const ss=SpreadsheetApp.openById(sheetId());privateRoot();
+ for(const t of ScriptApp.getProjectTriggers())if(t.getHandlerFunction()==='portfolioChanged')ScriptApp.deleteTrigger(t);
+ ScriptApp.newTrigger('portfolioChanged').forSpreadsheet(ss).onEdit().create();
+ ScriptApp.newTrigger('portfolioChanged').forSpreadsheet(ss).onChange().create();
+ // No scheduled trigger; initial render is dispatched only by an explicit user action or a visit.
+}
+function requestInitialRender(){if(listActive().some(pending))dispatch('render')}

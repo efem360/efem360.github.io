@@ -5,11 +5,9 @@ export function safeLang(value){let s=String(value??"").trim().toLowerCase();if(
 const safeText=(v,max=160)=>typeof v==="string"&&v.trim()&&v.trim().length<=max?v.trim():null;
 const safeId=v=>typeof v==="string"&&/^[a-f0-9]{32}$/.test(v)?v:null;
 export function apiBase(config){
- const value=config?.secureApiBase;
- if(typeof value!=="string"||!value)throw Error("Protected API not configured");
- const u=new URL(value);
- if(u.protocol!=="https:"||u.username||u.password||u.search||u.hash||!u.hostname.endsWith(".run.app")||u.pathname!=="/"||u.port)throw Error("Invalid secure API");
- return u.origin;
+ const value=config?.protectedScriptEndpoint;
+ if(typeof value!=="string"||!/^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/.test(value))throw Error("Protected API not configured");
+ return value;
 }
 export function normalizeCatalogue(cat){
  if(!cat||cat.schemaVersion!==3||!Array.isArray(cat.cvs)||cat.cvs.length>500||!Array.isArray(cat.certificates)||cat.certificates.length>500)throw Error("Invalid protected catalogue");
@@ -30,33 +28,40 @@ export function normalizeCatalogue(cat){
  }
  return {cvs,certificates};
 }
+function endpoint(base,op,args={}){
+ const u=new URL(apiBase({protectedScriptEndpoint:base}));
+ u.searchParams.set("op",op);
+ for(const [k,v] of Object.entries(args))u.searchParams.set(k,String(v));
+ return u.href;
+}
 async function getJSON(url,max=512000){
- const r=await fetch(url,{credentials:"omit",cache:"no-store",redirect:"error"});
+ const r=await fetch(url,{credentials:"omit",cache:"no-store",redirect:"follow",referrerPolicy:"no-referrer"});
+ if(r.url){const u=new URL(r.url);if(u.protocol!=="https:"||!["script.google.com","script.googleusercontent.com"].includes(u.hostname))throw Error("Unexpected API redirect")}
  if(!r.ok||!/^application\/json(?:;|$)/i.test(r.headers.get("content-type")||""))throw Error("Protected API unavailable");
- const raw=await r.text();if(raw.length>max)throw Error("Response too large");return JSON.parse(raw);
+ const raw=await r.text();if(raw.length>max)throw Error("Response too large");
+ const data=JSON.parse(raw);if(data?.ok!==true)throw Error("Protected API unavailable");return data;
 }
 export async function loadCatalog(config){
- const base=apiBase(config);const cat=normalizeCatalogue(await getJSON(base+"/v1/catalog"));return {...cat,base};
+ const base=apiBase(config);const cat=normalizeCatalogue(await getJSON(endpoint(base,"catalog"),2000000));return {...cat,base};
 }
 export function pageURL(base,id,n){
  if(!safeId(id)||!Number.isInteger(n)||n<1||n>1000)throw Error("Invalid protected page");
- return apiBase({secureApiBase:base})+"/v1/doc/"+id+"/pages/"+n;
+ return endpoint(base,"page",{id,n});
 }
 export async function loadManifest(base,id){
  if(!safeId(id))throw Error("Invalid source");
- const m=await getJSON(apiBase({secureApiBase:base})+"/v1/doc/"+id+"/manifest",4000);
+ const m=await getJSON(endpoint(base,"manifest",{id}),4000);
  if(!Number.isInteger(m.pages)||m.pages<1||m.pages>1000||!Number.isInteger(m.width)||!Number.isInteger(m.height)||m.width<1||m.height<1||m.width*m.height>12500000)throw Error("Invalid dimensions");
  return {pages:m.pages,width:m.width,height:m.height};
 }
 export async function loadPage(base,id,n){
- const r=await fetch(pageURL(base,id,n),{credentials:"omit",cache:"no-store",redirect:"error",referrerPolicy:"no-referrer"});
- if(!r.ok||!/^image\/webp(?:;|$)/i.test(r.headers.get("content-type")||""))throw Error("Raster page unavailable");
- const b=await r.blob();if(!b.size||b.size>16000000)throw Error("Invalid raster page");
- const h=new Uint8Array(await b.slice(0,12).arrayBuffer());
- if(h.length<12||String.fromCharCode(...h.slice(0,4))!=="RIFF"||String.fromCharCode(...h.slice(8,12))!=="WEBP")throw Error("Unexpected content");
- return b;
+ const r=await getJSON(pageURL(base,id,n),17*1024*1024);
+ if(r.mime!=="image/webp"||typeof r.data!=="string"||r.data.length>16*1024*1024)throw Error("Invalid raster page");
+ const raw=atob(r.data),h=Uint8Array.from(raw,c=>c.charCodeAt(0));
+ if(h.length<12||h.length>12*1024*1024||String.fromCharCode(...h.slice(0,4))!=="RIFF"||String.fromCharCode(...h.slice(8,12))!=="WEBP")throw Error("Unexpected content");
+ return new Blob([h],{type:"image/webp"});
 }
-export async function loadBadges(config){return getJSON(apiBase(config)+"/v1/badges")}
+export async function loadBadges(config){return getJSON(endpoint(apiBase(config),"badges"))}
 export function genericRoute(person,lang){const p=safePerson(person),l=safeLang(lang);if(!p||!l)throw Error("Invalid route");return "/cv/?person="+encodeURIComponent(p)+"&lang="+encodeURIComponent(l)}
 export function routeFor(person,lang,legacy=false){const p=safePerson(person),l=safeLang(lang);return legacy&&p===DEFAULT_PERSON&&["tr","en"].includes(l)?"/cv/"+l+"/":genericRoute(p,l)}
 export function shareURL(person,lang,page,legacy=false){return BASE+routeFor(person,lang,legacy)+"#page="+Math.max(1,Number(page)||1)}
