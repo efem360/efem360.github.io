@@ -52,3 +52,16 @@
 .verified-badge.documents::after{content:"";position:absolute;inset:0;border-radius:50%;padding:2px;pointer-events:none;background:conic-gradient(from 0deg,#ef476f,#ffbf69,#79e5d7,#65b4ff,#ef476f);mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);mask-composite:exclude;animation:none}
 .verified-badge.documents[data-seen="true"]::after{animation:none;background:#526675;opacity:.8}
 @media(prefers-reduced-motion:reduce){.verified-badge.documents::after{animation:none}}
+
+/* Atom menu lives above the page; never expands the 42px badge or its row. */
+.document-orbit{position:fixed;width:184px;height:160px;z-index:9998;pointer-events:none;isolation:isolate;background:radial-gradient(ellipse at center,rgba(11,24,38,.96) 0%,rgba(11,24,38,.86) 49%,rgba(11,24,38,0) 74%)}
+.document-orbit-lines{position:absolute;inset:0;width:184px;height:160px;overflow:visible;pointer-events:none}
+.document-orbit-lines ellipse{fill:none;stroke:#74b9c4;stroke-opacity:.5;stroke-width:.9}
+.document-orbit-nodes{position:absolute;inset:0;pointer-events:none}
+.document-orbit .document-orbit-center{position:absolute;left:92px;top:80px;transform:translate(-50%,-50%);pointer-events:auto;z-index:2}
+.document-orbit .document-orbit-node{position:absolute;width:21px;height:21px;min-width:21px;min-height:21px;transform:translate(-50%,-50%);pointer-events:auto;z-index:3;flex:none;border-radius:50%;background:#193342}
+.document-orbit .document-orbit-node img{width:17px;height:17px;border-radius:0}
+.document-orbit .document-orbit-node::after{padding:1px}
+.document-orbit-page[hidden]{display:none}
+.document-orbit-page{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);padding:2px 3px;border-radius:5px;background:#102536e8;border:1px solid #79d9cc;color:#f2fffd;font:700 9px/1 system-ui,sans-serif;pointer-events:none;z-index:3}
+@media(pointer:coarse){.document-orbit .document-orbit-node:before{content:"";position:absolute;inset:-3px;border-radius:50%}}
