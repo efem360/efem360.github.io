@@ -1,0 +1,42 @@
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs'),vm=require('node:vm');
+const source=fs.readFileSync('docs/assets/debug-bot.js','utf8');
+const css=fs.readFileSync('docs/assets/debug-bot.css','utf8');
+const motion=source.slice(source.indexOf('  function stopWalk()'),source.indexOf('  function preloadPoses()'));
+const geometry=source.slice(source.indexOf('  function within('),source.indexOf('  function placeSpeech('));
+function fixture({width=1200,height=800,x=500,y=640,size=76,hidden=false,obstacles=[],reduced=false,modeValue='active',goal=0}={}){
+ let pos={x,y},nextTimer=0;const timers=new Map(),classes=new Set(['no-travel']),properties=new Map();
+ function element(initial){return {hidden:initial,dataset:{pose:'idle'},style:{get transform(){return properties.get('transform')},set transform(v){const m=v.match(/translate3d\(([-\d.]+)px,([-\d.]+)px,0\)/);if(m)pos={x:Number(m[1]),y:Number(m[2])};properties.set('transform',v)},setProperty:(k,v)=>properties.set(k,v),removeProperty:k=>properties.delete(k)},classList:{add:(...a)=>a.forEach(t=>classes.add(t)),remove:(...a)=>a.forEach(t=>classes.delete(t)),contains:t=>classes.has(t)},getBoundingClientRect:()=>({left:pos.x,top:pos.y,right:pos.x+size,bottom:pos.y+size,width:size,height:size})};}
+ const shell=element(hidden),dock=element(true),panel={dataset:{}},bubble={hidden:true};
+ const context={shell,dock,panel,bubble,innerWidth:width,innerHeight:height,media:{matches:reduced},document:{querySelector:()=>({getBoundingClientRect:()=>({bottom:70})}),querySelectorAll:()=>[]},getComputedStyle:()=>({getPropertyValue:()=>`${size}px`}),blockers:()=>obstacles,schedule:()=>{},setTimeout:(fn,ms)=>{timers.set(++nextTimer,{fn,ms});return nextTimer},clearTimeout:id=>timers.delete(id),modeValue,goal};
+ vm.createContext(context);vm.runInContext(`let mode=modeValue,goalIndex=goal,lastKnown=null,lastTravelFrom=null,walkTimer=0,timer=0,bubbleTimer=0,sequenceTimer=0,speechUntil=0,catchupTimer=0,open=false,scrolling=false,pressState=null;\n${motion}\n${geometry}\nglobalThis.choose=choosePosition;globalThis.duration=walkDuration;globalThis.freeze=freeze;`,context);
+ return {context,shell,classes,properties,timers,position:()=>pos,choose:(moving,catchup)=>context.choose(moving,catchup)};
+}
+test('desktop walks across one unchanged horizontal ground line with distance-matched timing',()=>{
+ const f=fixture();const p=f.choose(true,false);assert.equal(p.travel,true);assert.equal(p.y,640);assert.ok(p.x<500);assert.equal(p.duration,f.context.duration(500,p.x));assert.equal(f.shell.dataset.pose,'walk-left');assert.ok(f.classes.has('walking'));assert.equal(f.properties.get('--walk-duration'),`${p.duration}ms`);
+ const gait=[...f.timers.values()].find(t=>t.ms===p.duration+40);assert.ok(gait);gait.fn();assert.ok(!f.classes.has('walking'));assert.equal(f.shell.dataset.pose,'idle');
+});
+test('mobile reverses direction on the same ground line while remaining inside viewport',()=>{
+ const f=fixture({width:390,height:844,x:48,y:730,size:59,goal:1});const p=f.choose(true,false);assert.equal(p.travel,true);assert.equal(p.y,730);assert.ok(p.x>48&&p.x+59<=386);assert.equal(f.shell.dataset.pose,'walk-right');
+});
+test('walking path will not cross interactive blockers even when the target lies beyond them',()=>{
+ const f=fixture({x:600,y:640,obstacles:[{left:400,right:480,top:630,bottom:740}]});const p=f.choose(true,false);assert.ok(p.x>480||!p.travel);assert.equal(p.y,640);
+});
+test('initial positioning settles at the lowest safe ground line without travel',()=>{
+ const f=fixture({x:-100,y:-100,hidden:true});const p=f.choose(false,false);assert.equal(p.travel,false);assert.equal(p.y,800-76-8);assert.ok(f.classes.has('no-travel'));assert.ok(!f.classes.has('walking'));
+});
+test('offscreen scrolling safely settles without a vertical flying animation',()=>{
+ const f=fixture({x:500,y:-90});const p=f.choose(false,true);assert.equal(p.travel,false);assert.ok(p.y>=76);assert.ok(!f.classes.has('walking'));assert.ok(f.classes.has('no-travel'));
+});
+test('freezing a moving robot for drag stops gait and retains exact current position',()=>{
+ const f=fixture();f.choose(true,false);const before=f.position();f.context.freeze();assert.deepEqual(f.position(),before);assert.ok(!f.classes.has('walking'));assert.ok(f.classes.has('no-travel'));assert.equal(f.timers.size,0);
+});
+test('reduced-motion mode never animates an initial placement',()=>{
+ const f=fixture({x:-100,y:-100,hidden:true,reduced:true});const p=f.choose(false,false);assert.equal(p.travel,false);assert.ok(!f.classes.has('walking'));assert.ok(f.classes.has('no-travel'));
+});
+test('CSS alternates original two foot poses with stationary vertical baseline and rightward mirror',()=>{
+ assert.match(css,/@keyframes debugbot-footsteps\{0%,49\.999%\{background-position:33\.333% 0\}50%,100%\{background-position:66\.666% 0\}\}/);
+ assert.match(css,/\.debugbot-shell\.walking\[data-pose="walk-right"\] \.debugbot-sprite\{transform:scaleX\(-1\)\}/);
+ assert.doesNotMatch(css,/@keyframes debugbot-run/);assert.match(css,/prefers-reduced-motion:reduce\)\{\.debugbot-shell\.walking \.debugbot-sprite\{animation:none!important/);
+});

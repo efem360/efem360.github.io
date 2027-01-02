@@ -28,9 +28,20 @@
   const key='efem360.debugbot.mode';
   let mode='active';try{const m=localStorage.getItem(key);if(['active','paused','minimized'].includes(m))mode=m}catch{}
   let timer=0,bubbleTimer=0,sequenceTimer=0,raf=0,posIndex=0,tipIndex=0,quizIndex=0,profileIndex=0,phase=0,open=false,tab='tip',blocked=false,preloaded=false,hovered=false,lastTravelFrom=null,goalIndex=0,scrollTimer=0,catchupTimer=0,scrolling=false,lastScrollY=window.scrollY,lastKnown=null;
-  let pressState=null,holdTimer=0,suppressClick=false,speechUntil=0;
+  let pressState=null,holdTimer=0,suppressClick=false,speechUntil=0,walkTimer=0;
   function save(){try{localStorage.setItem(key,mode)}catch{}}
-  function clear(){clearTimeout(timer);clearTimeout(bubbleTimer);clearTimeout(sequenceTimer);timer=0;bubbleTimer=0;sequenceTimer=0;speechUntil=0;bubble.hidden=true}
+  function stopWalk(){clearTimeout(walkTimer);walkTimer=0;shell.classList.remove('walking');shell.style.removeProperty('--walk-duration')}
+  function clear(){clearTimeout(timer);clearTimeout(bubbleTimer);clearTimeout(sequenceTimer);stopWalk();timer=0;bubbleTimer=0;sequenceTimer=0;speechUntil=0;bubble.hidden=true}
+  // Keep each autonomous journey on one ground line and match the foot cycle to distance.
+  const walkDuration=(fromX,toX)=>Math.max(360,Math.round(Math.abs(toX-fromX)*1000/105));
+  function beginWalk(from,to){
+    stopWalk();const duration=walkDuration(from.x,to.x);
+    shell.classList.add('no-travel');shell.style.transform='translate3d('+from.x+'px,'+from.y+'px,0)';shell.getBoundingClientRect();
+    shell.style.setProperty('--walk-duration',duration+'ms');shell.classList.add('walking');shell.classList.remove('no-travel');
+    pose(to.x>=from.x?'walk-right':'walk-left');
+    walkTimer=setTimeout(()=>{stopWalk();if(!open&&!scrolling&&!pressState)pose('idle')},duration+40);
+    return duration;
+  }
   function pose(p){shell.dataset.pose=p;panel.dataset.pose=p}
   function preloadPoses(){if(preloaded)return;preloaded=true;for(const path of ['/assets/debug-bot-extra.webp','/assets/debug-bot-devices.webp']){const img=new Image();img.src=path}}
   function poseSequence(poses){
@@ -65,7 +76,7 @@
   }
   function freeze(){
     if(shell.hidden)return;
-    const r=shell.getBoundingClientRect();shell.classList.add('no-travel');shell.style.transform='translate3d('+r.left+'px,'+r.top+'px,0)';
+    const r=shell.getBoundingClientRect();stopWalk();shell.classList.add('no-travel');shell.style.transform='translate3d('+r.left+'px,'+r.top+'px,0)';
   }
   function choosePosition(moving=false,catchup=false){
     const minimized=mode==='minimized';
@@ -92,67 +103,56 @@
     if(origin)lastKnown={x:origin.x,y:origin.y};
     let chosen=null,travel=false;
     if(moving&&visible&&!minimized){
-      // Visit alternating interior regions. Empty perimeter lanes are not the
-      // primary route: a short pass in front of content is allowed, while
-      // stopping points are selected to avoid interactive controls.
-      const controls=blockers(false);
-      const zones=[[.22,.30],[.76,.69],[.45,.20],[.80,.40],[.26,.73],[.56,.52]];
-      const span=Math.max(0,maxX-8),vertical=Math.max(0,maxY-minY);
+      // Walk left or right on the current document ground line; do not fly
+      // diagonally between arbitrary screen regions. Text is passable, controls are not.
+      const controls=blockers(false),span=Math.max(0,maxX-8),ground=current.top;
       const minDx=Math.min(span*.26,Math.max(34,span*.18));
-      let gx,gy;
+      const zones=[.20,.78,.42,.82,.24,.58];let gx;
       for(let attempts=0;attempts<zones.length;attempts++){
-        const [zx,zy]=zones[goalIndex++%zones.length];
-        gx=8+span*zx;gy=minY+vertical*zy;
-        if(Math.abs(gx-current.left)>=minDx)break;
+        gx=8+span*zones[goalIndex++%zones.length];if(Math.abs(gx-current.left)>=minDx)break;
       }
-      add(gx,gy);
-      const candidatesByScore=candidates.filter(p=>Math.abs(p.x-current.left)>=minDx&&Math.hypot(p.x-current.left,p.y-current.top)>=28).map(p=>{
-        const r=box(p.x,p.y,size);
-        const safe=rectSafe(r,controls);
+      for(let x=8;x<=maxX;x+=Math.max(18,Math.round(size*.4)))add(x,ground);add(gx,ground);add(maxX,ground);
+      const candidatesByScore=candidates.filter(p=>Math.abs(p.y-ground)<=1&&Math.abs(p.x-current.left)>=18).map(p=>{
+        const q={x:p.x,y:ground},r=box(q.x,q.y,size);
+        const safe=rectSafe(r,controls)&&pathSafe(current.left,ground,q.x,ground,size,controls,true);
         const empty=rectSafe(r,obstacles);
-        const distance=Math.hypot((p.x-gx)*1.8,p.y-gy);
-        const score=distance+(empty?0:Math.min(36,span*.05));
-        return {p,safe,score};
-      }).sort((a,b)=>a.score-b.score);
-      // Prefer a safe spot in the chosen region. A dense group of links must
-      // not trap the robot on the edges: it can pass briefly in front of content.
-      const near=candidatesByScore.filter(o=>Math.abs(o.p.x-gx)<=Math.max(32,span*.16));
-      const best=near.find(o=>o.safe)||near[0]||candidatesByScore.find(o=>o.safe)||candidatesByScore[0];
+        return {p:q,safe,score:Math.abs(q.x-gx)+(empty?0:Math.min(36,span*.05))};
+      }).filter(o=>o.safe).sort((a,b)=>a.score-b.score);
+      const best=candidatesByScore.find(o=>Math.abs(o.p.x-current.left)>=minDx)||candidatesByScore[0];
       if(best){chosen=best.p;travel=true;lastTravelFrom={x:current.left,y:current.top}}
-      else chosen={x:current.left,y:current.top};
-
+      else chosen={x:current.left,y:ground};
     }
     if(!chosen){
       if(visible&&!moving&&(!catchup||rectSafe(box(current.left,current.top,size),blockers(false))))chosen={x:current.left,y:current.top};
       else {
         const settleObstacles=catchup&&!minimized?blockers(false):obstacles;
+        if(catchup&&origin&&within(box(origin.x,origin.y,size))){for(let x=8;x<=maxX;x+=Math.max(18,Math.round(size*.4)))add(x,origin.y);add(maxX,origin.y)}
         const safe=candidates.filter(p=>rectSafe(box(p.x,p.y,size),settleObstacles));
         if(origin) safe.sort((a,b)=>Math.hypot(a.x-origin.x,a.y-origin.y)-Math.hypot(b.x-origin.x,b.y-origin.y));
-        chosen=origin?safe[0]:safe[Math.floor(Math.random()*safe.length)];
-        if(catchup&&chosen&&origin&&!minimized&&!media.matches&&mode==='active'){
-          const reachable=safe.filter(p=>pathSafe(origin.x,origin.y,p.x,p.y,size,settleObstacles));
-          chosen=reachable[0]||chosen;
-          travel=Math.hypot(chosen.x-origin.x,chosen.y-origin.y)>3;
+        else safe.sort((a,b)=>b.y-a.y||Math.abs(a.x-innerWidth*.5)-Math.abs(b.x-innerWidth*.5));
+        chosen=safe[0];
+        if(catchup&&chosen&&origin&&!minimized&&!media.matches&&mode==='active'&&within(box(origin.x,origin.y,size))){
+          const reachable=safe.filter(p=>Math.abs(p.y-origin.y)<=1&&pathSafe(origin.x,origin.y,p.x,origin.y,size,settleObstacles,true));
+          if(reachable.length){chosen={x:reachable[0].x,y:origin.y};travel=Math.abs(chosen.x-origin.x)>3}
+          // If scrolling carried the robot to an unsafe or off-screen line,
+          // settle without a vertical flight; subsequent movement is on foot.
         }
       }
     }
     if(!chosen){shell.hidden=true;dock.hidden=true;return null}
     const target=minimized?dock:shell;
-    if(!travel||media.matches||mode!=='active')shell.classList.add('no-travel');else shell.classList.remove('no-travel');
+    let duration=0;
+    if(!travel||media.matches||mode!=='active'||!origin){stopWalk();shell.classList.add('no-travel');travel=false}
     shell.dataset.rail=String(chosen.x<=12||chosen.x>=maxX-4);
-    if(catchup&&travel&&origin){
+    if(travel&&origin){
       shell.hidden=false;dock.hidden=true;
-      shell.classList.add('no-travel');shell.style.transform='translate3d('+origin.x+'px,'+origin.y+'px,0)';
-      shell.getBoundingClientRect(); // Commit the real starting point before beginning the run.
-      const duration=Math.max(400,Math.min(1700,Math.hypot(chosen.x-origin.x,chosen.y-origin.y)*2.1));
-      shell.classList.add('catching-up');shell.style.setProperty('--catchup-duration',duration+'ms');
-      shell.classList.remove('no-travel');pose(chosen.x>=origin.x?'walk-right':'walk-left');
-      clearTimeout(catchupTimer);
-      catchupTimer=setTimeout(()=>{shell.classList.remove('catching-up');shell.style.removeProperty('--catchup-duration');if(!open&&!scrolling){pose('idle');schedule()}},duration+60);
+      if(catchup)shell.classList.add('catching-up');
+      duration=beginWalk(origin,chosen);
+      if(catchup){clearTimeout(catchupTimer);catchupTimer=setTimeout(()=>{shell.classList.remove('catching-up');if(!open&&!scrolling){pose('idle');schedule()}},duration+60)}
     }
     target.style.transform='translate3d('+chosen.x+'px,'+chosen.y+'px,0)';
     shell.hidden=minimized;dock.hidden=!minimized;lastKnown={x:chosen.x,y:chosen.y};
-    return {...chosen,travel,direction:chosen.x>=(origin?.x??current.left)?'walk-right':'walk-left'};
+    return {...chosen,travel,duration,direction:chosen.x>=(origin?.x??current.left)?'walk-right':'walk-left'};
   }
   function placeSpeech(el,interactive=false){
     if(shell.hidden)return false;
@@ -264,8 +264,8 @@
       {pose:'wave',text:tipHello},{pose:'rest',text:tipSmall},{pose:'think',text:tipNames}];
     const step=phase++%3===1?routines.filter(item=>!item.move)[Math.floor(Math.random()*(routines.length-3))]:{move:true};
     if(step.move){
-      bubble.hidden=true;const p=choosePosition(true);pose(p?.travel?p.direction:'tablet');
-      schedule(3600);
+      bubble.hidden=true;const p=choosePosition(true);if(!p?.travel)pose('tablet');
+      schedule(p?.travel?p.duration+180:1800);
     }else{
       pose(step.pose);const duration=showBubble(step.text);schedule(duration?duration+350:1800);
     }
@@ -332,7 +332,6 @@
     if(node===shell)freeze();
     clear();clearTimeout(scrollTimer);clearTimeout(catchupTimer);
     scrolling=false;shell.classList.remove('scroll-follow','catching-up');
-    shell.style.removeProperty('--catchup-duration');
     const state={id:e.pointerId,button,node,startX:e.clientX,startY:e.clientY,
       offsetX:e.clientX-r.left,offsetY:e.clientY-r.top,pointerType:e.pointerType,ready:false,cancelled:false};
     pressState=state;node.classList.add('holding');
