@@ -1,7 +1,7 @@
 """Native Chromium fullscreen/navigation recovery using only synthetic CV pages.
 Run: PLAYWRIGHT_CHROMIUM_EXECUTABLE=/path/to/chromium python3 backend/portfolio-free/test-cv-navigation.py
 """
-import base64, hashlib, http.server, io, json, os, threading
+import base64, hashlib, http.server, io, json, os, threading, time
 from pathlib import Path
 from urllib.parse import urlsplit, parse_qs
 from PIL import Image, ImageDraw
@@ -40,6 +40,12 @@ P.flipNext=function(...args){if(window.__cvFreeze.armed){window.__cvFreeze.armed
 P.getState=function(){return this===window.__cvFreeze.stalled?'flipping':state.call(this)};
 P.destroy=function(...a){if(this===window.__cvFreeze.stalled){window.__cvFreeze.stalled=null;window.__cvFreeze.rebuilt++}return destroy.apply(this,a)};
 })();"""
+def wait_check(pg,expression,timeout=5000):
+ deadline=time.monotonic()+timeout/1000
+ while time.monotonic()<deadline:
+  if pg.evaluate(expression):return
+  pg.wait_for_timeout(100)
+ raise AssertionError("Timed out: "+expression)
 def test_native(browser,lang):
  ctx=browser.new_context(viewport={'width':1440,'height':900})
  ctx.route('https://script.google.com/**',api);ctx.route('https://efem360-portfolio-preview.kemalkalender18.workers.dev/**',api)
@@ -52,31 +58,31 @@ def test_native(browser,lang):
  # A true browser fullscreen request, not a mock. Headless Escape is not
  # guaranteed to generate browser chrome events, so verify physical exit too.
  pg.locator('#full').click()
- pg.wait_for_function('() => (!!document.fullscreenElement)',timeout=5000)
- pg.locator('#hide-toolbar').click();pg.wait_for_function("() => (document.querySelector('.controls').inert)")
+ wait_check(pg,'() => (!!document.fullscreenElement)',timeout=5000)
+ pg.locator('#hide-toolbar').click();wait_check(pg,"() => (document.querySelector('.controls').inert)")
  for i in range(2):
   pg.locator('#turn-right').click();pg.wait_for_timeout(800)
  pg.locator('#turn-left').click();pg.wait_for_timeout(800)
- pg.locator('#show-toolbar').click();pg.wait_for_function("() => (!document.querySelector('.controls').inert)")
- pg.locator('#full').click();pg.wait_for_function('() => (!document.fullscreenElement)')
- pg.locator('#full').click();pg.wait_for_function('() => (!!document.fullscreenElement)')
+ pg.locator('#show-toolbar').click();wait_check(pg,"() => (!document.querySelector('.controls').inert)")
+ pg.locator('#full').click();wait_check(pg,'() => (!document.fullscreenElement)')
+ pg.locator('#full').click();wait_check(pg,'() => (!!document.fullscreenElement)')
  pg.keyboard.press('Escape')
  if pg.evaluate('!!document.fullscreenElement'):
-  pg.locator('#full').click();pg.wait_for_function('() => (!document.fullscreenElement)')
+  pg.locator('#full').click();wait_check(pg,'() => (!document.fullscreenElement)')
   print(lang,'Escape sent; headless did not expose browser chrome exit, toolbar exit verified',flush=True)
  else: print(lang,'Escape exited fullscreen',flush=True)
  pg.locator('#jump').select_option('page-1');pg.wait_for_timeout(850);assert pg.locator('#jump').input_value()=='page-1'
  pg.evaluate('window.__cvFreeze.armed=true')
  pg.locator('#next').click()
  pg.locator('#hide-toolbar').click()
- pg.wait_for_function('() => (window.__cvFreeze.rebuilt===1)',timeout=5000)
- pg.wait_for_function("() => (document.querySelector('.controls').inert)",timeout=5000)
+ wait_check(pg,'() => (window.__cvFreeze.rebuilt===1)',timeout=5000)
+ wait_check(pg,"() => (document.querySelector('.controls').inert)",timeout=5000)
  assert pg.locator('#jump').input_value()=='page-1'
- pg.locator('#show-toolbar').click();pg.wait_for_function("() => (!document.querySelector('.controls').inert)")
+ pg.locator('#show-toolbar').click();wait_check(pg,"() => (!document.querySelector('.controls').inert)")
  pg.locator('#next').click();pg.wait_for_timeout(1000);assert pg.locator('#jump').input_value()!='page-1'
  pg.locator('#qr').click();assert pg.locator('#qr-img').evaluate('i=>i.src.startsWith("data:image/")')
  pg.locator('#qr').click()
- pg.locator('#plus').click();assert pg.locator('#zoom-level').input_value()=='125%'
+ pg.locator('#plus').click();assert pg.locator('#zoom-level').inner_text()=='125%'
  pg.locator('#minus').click()
  pg.locator('#view').click();pg.locator('#hd-page').wait_for(state='visible')
  assert pg.locator('#page-sound').is_enabled()
