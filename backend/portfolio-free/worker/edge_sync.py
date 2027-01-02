@@ -1,7 +1,7 @@
 """Publish only already approved WebP derivatives to an isolated Workers KV namespace.
 No document files, source URLs, keys or payloads are written to disk/logs.
 """
-import os, json, time, re, base64
+import os, json, time, re, base64, hashlib
 from urllib.parse import quote
 import httpx
 from worker import API
@@ -13,6 +13,19 @@ TTL=3*86400
 SNAPSHOT_MAX_AGE_MS=60*60*1000
 def valid_id(v):return isinstance(v,str) and bool(re.fullmatch('[a-f0-9]{32}',v))
 def stable(records):return sorted(records,key=lambda r:r['id'])
+def publication_digest(records):
+    logos=[];seen={};source=[]
+    for record in stable(records):
+        row={k:v for k,v in record.items() if k not in ('available','bundled','uploadedAt')}
+        icon=row.get('icon')
+        if isinstance(icon,dict) and isinstance(icon.get('src'),str):
+            src=icon['src']
+            if src not in seen:seen[src]=len(logos);logos.append(src)
+            row['icon']={k:v for k,v in icon.items() if k!='src'};row['icon']['srcIndex']=seen[src]
+        source.append(row)
+    body=json.dumps({'source':source,'logos':logos},ensure_ascii=False,sort_keys=True,separators=(',',':')).encode('utf-8')
+    return hashlib.sha256(body).hexdigest()
+
 def key(row,part):return 'edge:r:'+row['id']+':'+row['revision']+':'+part
 
 class Edge:
@@ -70,7 +83,7 @@ def sync(source,edge):
     # All catalogue records are present; unavailable rasters explicitly fall back.
     if len(ready)!=len(first):raise RuntimeError('catalogue incomplete')
     published=int(time.time()*1000)
-    edge.put(ACTIVE,{'schemaVersion':1,'createdAt':published,'expiresAt':published+SNAPSHOT_MAX_AGE_MS,'records':ready})
+    edge.put(ACTIVE,{'schemaVersion':1,'createdAt':published,'expiresAt':published+SNAPSHOT_MAX_AGE_MS,'sourceDigest':publication_digest(ready),'records':ready})
     # Old raster keys are not reachable once the active manifest changes, and
     # automatically expire within 72 hours; no public deletion API.
     return len(ready)

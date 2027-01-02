@@ -2,7 +2,8 @@
 import unittest,sys,types,base64,time
 # Use the existing worker's API interface without importing live rendering deps.
 sys.modules['worker']=types.SimpleNamespace(API=object)
-from edge_sync import sync,ACTIVE,key
+sys.modules['httpx']=types.SimpleNamespace(Client=object) # pure synthetic test; no network transport
+from edge_sync import sync,ACTIVE,key,publication_digest
 class Source:
     def __init__(self,rows): self.rows=rows;self.calls=[];self.change=False
     def call(self,op,**kw):
@@ -24,6 +25,7 @@ class Test(unittest.TestCase):
     def test_snapshot_expires_after_exactly_one_hour(self):
         s=Source([row(1)]);e=Edge();sync(s,e);a=e.data[ACTIVE]
         self.assertEqual(a['expiresAt']-a['createdAt'],60*60*1000)
+        self.assertEqual(a['sourceDigest'],publication_digest(s.rows))
     def test_source_removal_and_stale_guard(self):
         s=Source([row(1)]);e=Edge();sync(s,e);s.rows=[];e.writes=0;sync(s,e);self.assertEqual(e.data[ACTIVE]['records'],[])
         s=Source([row(2)]);s.change=True;e=Edge()

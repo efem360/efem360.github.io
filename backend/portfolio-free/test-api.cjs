@@ -223,9 +223,10 @@ console.log('PASS: immediate institution hint is deduplicated public branding on
  sandbox.singleFile=()=>({getMimeType:()=> 'image/webp',getSize:()=>15,getBlob:()=>({getBytes:()=>[...Buffer.from('RIFF1234WEBPabc')]})});
  const records=sandbox.edgeCatalogue(),revision=records[0].revision;assert.match(revision,/^[a-f0-9]{32}$/);
  assert(!JSON.stringify(records).includes(folder));assert(!JSON.stringify(records).includes('drive.google.com'));assert(!JSON.stringify(records).includes('"f":'));
+ const proof=sandbox.doGet({parameter:{op:'publicationRevision'}});assert.deepEqual(Object.keys(proof).sort(),['digest','ok','schemaVersion']);assert.match(proof.digest,/^[a-f0-9]{64}$/);assert.equal(proof.digest,sandbox.publicationDigest(records));assert(!JSON.stringify(proof).includes(id));
  assert.equal(sandbox.edgePage({id,revision,n:1}).mime,'image/webp');
  assert.throws(()=>sandbox.edgePage({id,revision:'0'.repeat(32),n:1}));
- changed=true;assert.throws(()=>sandbox.edgePage({id,revision,n:1}));
+ changed=true;assert.throws(()=>sandbox.edgePage({id,revision,n:1}));assert.notEqual(sandbox.doGet({parameter:{op:'publicationRevision'}}).digest,proof.digest);
  assert.equal(sandbox.doPost({postData:{contents:JSON.stringify({op:'edgeCatalog'})}}).ok,false);
 }
 console.log('PASS: signed edge sync records contain only public metadata and opaque revisions; changed render and unauthenticated POST denied');
