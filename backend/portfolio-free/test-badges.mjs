@@ -66,8 +66,8 @@ for(const p of pages){const html=fs.readFileSync(p,'utf8');
  assert.match(firefox,/<strong>Mozilla Firefox<\/strong>/);
  assert.ok(firefox.includes('https://addons.mozilla.org/addon/youtube-master-hub/'));
  assert.ok(firefox.includes('https://github.com/efem360/Google-Master-Hub#installation'));
- assert.equal((html.match(/<p class="store-brand-notice"[^>]*>[^<]*<\/p>/g)||[]).length,1);
- assert.ok(html.includes(p.pathname.endsWith('/tr/index.html')?'Firefox ve logosu Mozilla.org’un ticari markalarıdır.':'Firefox and its logo are Mozilla.org trademarks.'));
+ assert.equal((html.match(/<p class="store-brand-notice"[^>]*>[^<]*<\/p>/g)||[]).length,0);
+
  assert.doesNotMatch(html,/Other marks belong to their respective owners\.|Diğer markalar ilgili sahiplerine aittir\./);
 }
-console.log('PASS: all 60 immutable locale refs, exact Mozilla Firefox card and store links, concise required visible attribution.');
+console.log('PASS: all 60 immutable locale refs, exact Mozilla Firefox card and store links, no visible store-brand note.');
