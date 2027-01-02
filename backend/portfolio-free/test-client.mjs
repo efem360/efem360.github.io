@@ -148,3 +148,39 @@ console.log('PASS: public logo hint strict metadata schema; no private source fi
  assert.equal(apiBase({...cfg,edgeEndpoint:'https://evil.example/api'}),endpoint);
 }
 console.log('PASS: opt-in exact edge host only; unavailable edge falls back to protected source');
+
+{
+// An edge catalogue can succeed and then the Worker can become unavailable.
+// Every raster operation retries only the existing same-source protected API.
+const edge='https://efem360-portfolio-preview.kemalkalender18.workers.dev/api';
+const configURL='https://efem360.github.io/cv/sources.json', cfg={...conf,edgeEnabled:true,edgeEndpoint:edge};
+const {loadDocumentPreview,loadBundle}=await import('../../docs/cv/catalog-client.mjs');
+const geometry={pages:1,width:1000,height:1400}, raster={ok:true,mime:'image/webp',data:btoa('RIFF1234WEBP')};
+const calls=[];
+globalThis.fetch=async(url,options)=>{
+ calls.push(String(url));assert.equal(options.credentials,'omit');
+ if(url===configURL){assert.equal(options.redirect,'error');return response(cfg)}
+ const q=new URL(url).searchParams;
+ if(url.startsWith(edge)){if(q.get('op')==='page')throw new TypeError('network unavailable');return new Response('',{status:503})}
+ assert.ok(url.startsWith(endpoint+'?'), 'Only configured protected origin may receive the request');
+ assert.equal(q.get('id'),id);
+ if(q.get('op')==='manifest')return response({ok:true,...geometry});
+ if(q.get('op')==='page'){assert.equal(q.get('n'),'1');return response(raster)}
+ if(q.get('op')==='preview')return response({...raster,manifest:geometry});
+ if(q.get('op')==='bundle')return response({ok:true,mode:'bundle',manifest:geometry,pages:[{n:1,mime:raster.mime,data:raster.data}]});
+ throw Error('Unexpected operation');
+};
+for(const [op,invoke] of [['manifest',()=>loadManifest(edge,id)],['page',()=>loadPage(edge,id,1)],['preview',()=>loadDocumentPreview(edge,id)],['bundle',()=>loadBundle(edge,id)]]){
+ calls.length=0;assert.ok(await invoke());assert.equal(calls.length,3);
+ assert.equal(calls[1],configURL);assert.equal(new URL(calls[0]).search,new URL(calls[2]).search);
+ assert.equal(new URL(calls[2]).searchParams.get('op'),op);
+}
+calls.length=0;await assert.rejects(()=>loadPage(edge,id,0));assert.equal(calls.length,0);
+calls.length=0;globalThis.fetch=async url=>{calls.push(String(url));if(url===configURL)return response({...cfg,protectedScriptEndpoint:'https://evil.example/exec'});throw new TypeError('network unavailable')};
+await assert.rejects(()=>loadPage(edge,id,1));assert.equal(calls.length,2);
+calls.length=0;globalThis.fetch=async url=>{calls.push(String(url));return response({...raster,data:btoa('%PDF-1.7')})};
+await assert.rejects(()=>loadPage(edge,id,1));assert.equal(calls.length,1);
+calls.length=0;globalThis.fetch=async url=>{calls.push(String(url));return response(raster)};
+assert.equal((await loadPage(endpoint,id,1)).type,'image/webp');assert.equal(calls.length,1);
+}
+console.log('PASS: post-catalogue edge outage falls back once for four raster operations; untrusted origin, invalid page/PDF denied');
