@@ -15,3 +15,11 @@ assert.equal((await get('op=source&id='+id)).status,404);assert.equal((await get
 storage.set('edge:active:v1',JSON.stringify({...active,records:active.records.filter(x=>x.id!==doc)}));assert.equal((await get('op=preview&id='+doc)).status,404);
 storage.set('edge:active:v1',JSON.stringify({...active,expiresAt:now-1}));assert.equal((await get('op=open&personId=kemal&lang=tr')).status,503);
 console.log('PASS: cold CV/preview two reads; warm revision one; catalogue/logo groups; expired/revoked/invalid/source/write denied.');
+
+const hour=60*60*1000;
+storage.set('edge:active:v1',JSON.stringify({...active,expiresAt:now+hour}));
+assert.equal((await serve(new Request('https://worker.example/api?op=catalog'),env,now+hour-1)).status,200);
+assert.equal((await serve(new Request('https://worker.example/api?op=catalog'),env,now+hour)).status,503);
+storage.set('edge:active:v1',JSON.stringify({...active,expiresAt:now+hour+1}));
+assert.equal((await get('op=catalog')).status,503);
+console.log('PASS: exact one-hour expiry, no additional stale grace.');
