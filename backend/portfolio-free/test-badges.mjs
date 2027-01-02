@@ -68,6 +68,9 @@ const pages=[new URL('index.html',root),...fs.readdirSync(root,{withFileTypes:tr
 assert.equal(pages.length,60);
 const token=crypto.createHash('sha256').update(source).digest('hex').slice(0,16);
 for(const p of pages){const html=fs.readFileSync(p,'utf8');
+ assert.ok([...html.matchAll(/efem360/gi)].every(match=>match[0]==='efem360'),`Username must remain exactly efem360: ${p.pathname}`);
+ assert.match(html,/<div class="art-header"><span>efem360 \/ /);
+ assert.match(html,/<div class="art-bottom">[^\n]*<span>efem360<\/span><\/div>/);
  assert.equal((html.match(/\/assets\/badges\.js\?v=[A-Za-z0-9_-]+/g)||[]).length,1);
  assert.ok(html.includes('/assets/badges.js?v='+token));
  const firefox=html.match(/<details class="distribution-choice"><summary class="store firefox"[\s\S]*?<\/details>/)?.[0];
