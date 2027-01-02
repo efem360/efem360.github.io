@@ -1,10 +1,10 @@
 {
-  "checked_at": "2027-01-02T07:01:43Z",
+  "checked_at": "2027-01-02T09:07:49Z",
   "metrics": {
     "gmh_firefox": null,
     "greasy": {
       "scripts": 50,
-      "installs": 10,
+      "installs": 11,
       "daily_installs": 2
     },
     "firefox": {
@@ -34,21 +34,21 @@
       "forks": 0
     },
     "ytmh_traffic": {
-      "views": 379
+      "views": 384
     },
     "userscripts_releases": {
       "releases": 0,
       "release_asset_downloads": 0
     },
     "userscripts_traffic": {
-      "views": 672
+      "views": 674
     },
     "gmh_releases": {
       "releases": 1,
       "release_asset_downloads": 3
     },
     "gmh_traffic": {
-      "views": 52
+      "views": 114
     },
     "speech": {
       "stars": 2,
@@ -77,25 +77,25 @@
     "opera": null
   },
   "source_checked_at": {
-    "greasy": "2027-01-02T07:01:43Z",
-    "firefox": "2027-01-02T07:01:43Z",
-    "edge": "2027-01-02T07:01:43Z",
-    "chrome": "2027-01-02T07:01:43Z",
-    "ytmh": "2027-01-02T07:01:43Z",
-    "userscripts": "2027-01-02T07:01:43Z",
-    "gmh": "2027-01-02T07:01:43Z",
-    "ytmh_traffic": "2027-01-02T07:01:43Z",
-    "userscripts_releases": "2027-01-02T07:01:43Z",
-    "userscripts_traffic": "2027-01-02T07:01:43Z",
-    "gmh_releases": "2027-01-02T07:01:43Z",
-    "gmh_traffic": "2027-01-02T07:01:43Z",
-    "speech": "2027-01-02T07:01:43Z",
-    "speech_releases": "2027-01-02T07:01:43Z",
-    "speech_traffic": "2027-01-02T07:01:43Z",
-    "gmh_edge": "2027-01-02T07:01:43Z",
-    "gmh_chrome": "2027-01-02T07:01:43Z",
-    "analytics": "2027-01-02T07:01:43Z",
-    "bio": "2027-01-02T07:01:43Z"
+    "greasy": "2027-01-02T09:07:49Z",
+    "firefox": "2027-01-02T09:07:49Z",
+    "edge": "2027-01-02T09:07:49Z",
+    "chrome": "2027-01-02T09:07:49Z",
+    "ytmh": "2027-01-02T09:07:49Z",
+    "userscripts": "2027-01-02T09:07:49Z",
+    "gmh": "2027-01-02T09:07:49Z",
+    "ytmh_traffic": "2027-01-02T09:07:49Z",
+    "userscripts_releases": "2027-01-02T09:07:49Z",
+    "userscripts_traffic": "2027-01-02T09:07:49Z",
+    "gmh_releases": "2027-01-02T09:07:49Z",
+    "gmh_traffic": "2027-01-02T09:07:49Z",
+    "speech": "2027-01-02T09:07:49Z",
+    "speech_releases": "2027-01-02T09:07:49Z",
+    "speech_traffic": "2027-01-02T09:07:49Z",
+    "gmh_edge": "2027-01-02T09:07:49Z",
+    "gmh_chrome": "2027-01-02T09:07:49Z",
+    "analytics": "2027-01-02T09:07:49Z",
+    "bio": "2027-01-02T09:07:49Z"
   },
   "stale_sources": [],
   "successful_sources": [
