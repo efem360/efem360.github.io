@@ -127,8 +127,8 @@
 .debugbot-content p{color:#3c2b1c!important}.debugbot-bubble{color:#3c2b1c}
 
 
-/* Walk with both original foot poses on an unchanged ground line. The shell
-   travels at a constant pace; the character is never bobbed into the air. */
+/* Walk with both original foot poses over a collision-checked 2D page ground path.
+   The shell never leaps during ordinary patrol; only explicit catch-up flies. */
 .debugbot-shell.scroll-follow .debugbot-toggle,.debugbot-shell.catching-up .debugbot-toggle{pointer-events:auto}
 .debugbot-shell.walking:not(.no-travel){transition:transform var(--walk-duration,1200ms) linear}
 .debugbot-shell.walking:is([data-pose="walk-left"],[data-pose="walk-right"]) .debugbot-sprite{animation:debugbot-footsteps .32s steps(1,end) infinite;transform-origin:center bottom}

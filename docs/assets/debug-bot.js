@@ -45,13 +45,14 @@
   function stopWalk(){clearTimeout(walkTimer);walkTimer=0;shell.classList.remove('walking','running','flying');shell.style.removeProperty('--walk-duration');shell.style.removeProperty('--flight-duration')}
   function clear(keepCarry=false){if(keepCarry){clearTimeout(borrowTimer);borrowTimer=0}else cancelBorrow();clearTimeout(fleeTimer);fleeTimer=0;clearTimeout(timer);clearTimeout(bubbleTimer);clearTimeout(sequenceTimer);stopWalk();timer=0;bubbleTimer=0;sequenceTimer=0;speechUntil=0;bubble.hidden=true}
   // Keep each autonomous journey on one ground line and match the foot cycle to distance.
-  const walkDuration=(fromX,toX,speed=105)=>Math.max(360,Math.round(Math.abs(toX-fromX)*1000/speed));
-  function beginWalk(from,to,speed=105){
-    stopWalk();const duration=walkDuration(from.x,to.x,speed);
+  const walkDuration=(fromX,toX,speed=105,fromY=0,toY=0)=>Math.max(360,Math.round(Math.hypot(toX-fromX,toY-fromY)*1000/speed));
+  function beginWalk(from,to,speed=105,arrival='idle'){
+    stopWalk();const duration=walkDuration(from.x,to.x,speed,from.y,to.y);
     shell.classList.add('no-travel');shell.style.transform='translate3d('+from.x+'px,'+from.y+'px,0)';shell.getBoundingClientRect();
     shell.style.setProperty('--walk-duration',duration+'ms');shell.classList.add('walking');if(speed>105)shell.classList.add('running');shell.classList.remove('no-travel');
-    pose(to.x>=from.x?'walk-right':'walk-left');
-    walkTimer=setTimeout(()=>{stopWalk();if(!open&&!scrolling&&!pressState)pose('idle')},duration+40);
+    const dx=to.x-from.x,dy=to.y-from.y;const horizontal=Math.abs(dx)>=8?(dx>=0?'right':'left'):(shell.dataset.facing||'right');
+    shell.dataset.facing=horizontal;shell.dataset.travelDirection=[Math.abs(dy)>=8?(dy>0?'down':'up'):'',Math.abs(dx)>=8?horizontal:''].filter(Boolean).join('-')||horizontal;pose(horizontal==='right'?'walk-right':'walk-left');
+    walkTimer=setTimeout(()=>{stopWalk();if(!open&&!scrolling&&!pressState)pose(arrival)},duration+40);
     return duration;
   }
   function beginFlight(from,to){
@@ -97,13 +98,14 @@
     if(shell.hidden)return;
     const r=shell.getBoundingClientRect();stopWalk();shell.classList.add('no-travel');shell.style.transform='translate3d('+r.left+'px,'+r.top+'px,0)';
   }
+  const recentWaypoints=[];
   function choosePosition(moving=false,catchup=false,fast=false){
     const minimized=mode==='minimized';
     const size=minimized?42:parseFloat(getComputedStyle(shell).getPropertyValue('--bot-size'))||82;
     const maxX=innerWidth-size-8,maxY=innerHeight-size-8;
     const headerBottom=document.querySelector('header')?.getBoundingClientRect().bottom||0;const minY=Math.min(Math.max(8,Math.ceil(headerBottom)+6),Math.max(8,maxY));
     const candidates=[];
-    const add=(x,y)=>{x=Math.round(Math.max(8,Math.min(maxX,x)));y=Math.round(Math.max(minY,Math.min(maxY,y)));if(!candidates.some(p=>p.x===x&&p.y===y))candidates.push({x,y})};
+    const add=(x,y,semantic=false)=>{x=Math.round(Math.max(8,Math.min(maxX,x)));y=Math.round(Math.max(minY,Math.min(maxY,y)));const existing=candidates.find(p=>p.x===x&&p.y===y);if(existing){if(semantic)existing.semantic=true}else candidates.push({x,y,semantic})};
     // Alternate perimeter and central empty regions, including real gaps between visible sections.
     const xy=[[maxX,innerHeight*.28],[maxX,innerHeight*.55],[maxX,maxY],[innerWidth*.72,maxY],[innerWidth*.48,maxY],[innerWidth*.22,maxY],[8,maxY],[8,innerHeight*.6],[8,innerHeight*.33],[8,minY],[innerWidth*.23,minY],[innerWidth*.48,minY],[innerWidth*.72,minY],[maxX,minY],[innerWidth*.62,innerHeight*.48],[innerWidth*.35,innerHeight*.38],[innerWidth*.48,innerHeight*.7]];
     xy.forEach(([x,y])=>add(x,y));
@@ -115,6 +117,14 @@
       if(r.top>minY&&r.top<innerHeight){add(r.left,r.top-size-6);add(r.right-size,r.top-size-6)}
       if(r.bottom>minY&&r.bottom<innerHeight){add(r.left,r.bottom+6);add(r.right-size,r.bottom+6)}
     }
+    // Meaningful waypoints just beside visible headings, inert labels and controls.
+    // Read geometry only: never copy arbitrary text, click, or cover a target.
+    if(moving&&!minimized)for(const element of document.querySelectorAll('main h2,main h3,.hero-art .floating,.skill-number[aria-hidden="true"],main a[href],main button')){
+      if(element.hidden||!element.getClientRects().length||getComputedStyle(element).visibility!=='visible')continue;
+      const r=element.getBoundingClientRect();if(r.width<10||r.height<10||r.top<0||r.bottom>innerHeight||r.left<0||r.right>innerWidth)continue;
+      const cy=r.top+(r.height-size)/2,cx=r.left+(r.width-size)/2;
+      add(r.left-size-10,cy,true);add(r.right+10,cy,true);add(cx,r.bottom+10,true);add(cx,r.top-size-10,true);
+    }
     const obstacles=blockers(!minimized);
     const current=shell.getBoundingClientRect();
     const visible=!shell.hidden&&within(current);
@@ -122,24 +132,25 @@
     if(origin)lastKnown={x:origin.x,y:origin.y};
     let chosen=null,travel=false,flight=false;
     if(moving&&visible&&!minimized){
-      // Walk left or right on the current document ground line; do not fly
-      // diagonally between arbitrary screen regions. Text is passable, controls are not.
-      const controls=blockers(false),span=Math.max(0,maxX-8),ground=current.top;
-      const minDx=Math.min(span*.26,Math.max(34,span*.18));
-      const zones=[.20,.78,.42,.82,.24,.58];let gx;
-      for(let attempts=0;attempts<zones.length;attempts++){
-        gx=8+span*zones[goalIndex++%zones.length];if(Math.abs(gx-current.left)>=minDx)break;
+      const controls=blockers(false),from={x:current.left,y:current.top};
+      const span=Math.hypot(maxX-8,maxY-minY),preferred=Math.max(75,Math.min(310,span*.25)),minDist=Math.max(26,Math.min(72,span*.12));
+      const maxDistance=Math.max(100,Math.min(450,span*.58));
+      // Add short, safe intermediate steps as well as semantic destinations. No airborne motion.
+      for(const d of [size*.9,size*1.8])for(const dx of [-d,0,d])for(const dy of [-d,0,d])if(dx||dy)add(from.x+dx,from.y+dy);
+      const turn=goalIndex++%4,preferVertical=turn!==3;
+      const scores=[];
+      for(const p of candidates){
+        const dx=p.x-from.x,dy=p.y-from.y,d=Math.hypot(dx,dy);if(d<minDist||d>maxDistance)continue;
+        const area=box(p.x,p.y,size);if(!rectSafe(area,controls))continue;
+        const recent=recentWaypoints.reduce((n,q,i)=>n+(Math.hypot(p.x-q.x,p.y-q.y)<size*1.6?(i+1)*22:0),0);
+        const directionPenalty=preferVertical&&Math.abs(dy)<size*.8?size*1.4:0;
+        scores.push({p,score:Math.abs(d-preferred)*.55+recent+directionPenalty-(p.semantic?size*.8:0),d});
       }
-      for(let x=8;x<=maxX;x+=Math.max(18,Math.round(size*.4)))add(x,ground);add(gx,ground);add(maxX,ground);
-      const candidatesByScore=candidates.filter(p=>Math.abs(p.y-ground)<=1&&Math.abs(p.x-current.left)>=18).map(p=>{
-        const q={x:p.x,y:ground},r=box(q.x,q.y,size);
-        const safe=rectSafe(r,controls)&&pathSafe(current.left,ground,q.x,ground,size,controls,true);
-        const empty=rectSafe(r,obstacles);
-        return {p:q,safe,score:Math.abs(q.x-gx)+(empty?0:Math.min(36,span*.05))};
-      }).filter(o=>o.safe).sort((a,b)=>a.score-b.score);
-      const best=candidatesByScore.find(o=>Math.abs(o.p.x-current.left)>=minDx)||candidatesByScore[0];
-      if(best){chosen=best.p;travel=true;lastTravelFrom={x:current.left,y:current.top}}
-      else chosen={x:current.left,y:ground};
+      scores.sort((a,b)=>a.score-b.score||a.d-b.d||a.p.y-b.p.y||a.p.x-b.p.x);
+      const viable=[];for(const candidate of scores){const p=candidate.p;if(!pathSafe(from.x,from.y,p.x,p.y,size,controls,true))continue;const clearPath=rectSafe(box(p.x,p.y,size),obstacles)&&pathSafe(from.x,from.y,p.x,p.y,size,obstacles,true);viable.push({...candidate,score:candidate.score+(clearPath?0:size*.45)});if(viable.length>=12)break}
+      viable.sort((a,b)=>a.score-b.score||a.d-b.d);const best=viable[0];
+      if(best){chosen={x:best.p.x,y:best.p.y,semantic:best.p.semantic};travel=true;lastTravelFrom=from;recentWaypoints.push(from,chosen);if(recentWaypoints.length>8)recentWaypoints.splice(0,recentWaypoints.length-8)}
+      else chosen=from;
     }
     if(!chosen){
       if(visible&&!moving&&(!catchup||rectSafe(box(current.left,current.top,size),blockers(false))))chosen={x:current.left,y:current.top};
@@ -150,9 +161,9 @@
         if(origin) safe.sort((a,b)=>Math.hypot(a.x-origin.x,a.y-origin.y)-Math.hypot(b.x-origin.x,b.y-origin.y));
         else safe.sort((a,b)=>b.y-a.y||Math.abs(a.x-innerWidth*.5)-Math.abs(b.x-innerWidth*.5));
         chosen=safe[0];
-        if(catchup&&chosen&&origin&&!minimized&&!media.matches&&mode==='active'&&within(box(origin.x,origin.y,size))){
-          const reachable=safe.filter(p=>Math.abs(p.y-origin.y)<=1&&pathSafe(origin.x,origin.y,p.x,origin.y,size,settleObstacles,true));
-          if(reachable.length){chosen={x:reachable[0].x,y:origin.y};travel=Math.abs(chosen.x-origin.x)>3}
+        if(catchup&&chosen&&origin&&!minimized&&!media.matches&&mode==='active'&&origin.y+size>0&&origin.y<innerHeight){
+          const reachable=safe.filter(p=>pathSafe(origin.x,origin.y,p.x,p.y,size,settleObstacles,true));
+          if(reachable.length){chosen={x:reachable[0].x,y:reachable[0].y};travel=Math.hypot(chosen.x-origin.x,chosen.y-origin.y)>3}else chosen=rectSafe(box(origin.x,origin.y,size),settleObstacles)?origin:null;
         }else if(catchup&&chosen&&origin&&!minimized&&!media.matches&&mode==='active'&&(origin.y+size<=0||origin.y>=innerHeight)){
           // Only a character genuinely left off-screen by scrolling may fly back.
           flight=true;travel=true;
@@ -167,7 +178,7 @@
     if(travel&&origin){
       shell.hidden=false;dock.hidden=true;
       if(catchup)shell.classList.add('catching-up');
-      duration=flight?beginFlight(origin,chosen):beginWalk(origin,chosen,fast?260:105);
+      duration=flight?beginFlight(origin,chosen):beginWalk(origin,chosen,fast?260:105,chosen.semantic&&!fast&&!catchup&&!shell.classList.contains('carrying')?'inspect':'idle');
       if(catchup){clearTimeout(catchupTimer);catchupTimer=setTimeout(()=>{shell.classList.remove('catching-up');if(!open&&!scrolling){pose('idle');resumeRoaming()}},duration+60)}
     }
     target.style.transform='translate3d('+chosen.x+'px,'+chosen.y+'px,0)';
@@ -332,10 +343,11 @@
     const r=shell.getBoundingClientRect(),size=r.width,controls=blockers(false);let best=null;
     for(const node of document.querySelectorAll('.hero-art .floating > span:last-child,.skill-number[aria-hidden="true"]')){
       const label=decorativeLabel(node);if(!label||!node.getClientRects().length||getComputedStyle(node).visibility!=='visible')continue;
-      const source=node.matches('.hero-art .floating > span:last-child')?node.closest('.floating'):node;if(!source||source.querySelector('a,button,summary,input,select,textarea,[tabindex],[contenteditable]'))continue;const n=source.getBoundingClientRect();if(!within(n)||Math.abs(n.top+n.height/2-(r.top+r.height/2))>size*.9)continue;
-      for(const x of [n.left-size-10,n.right+10]){
-        const p={x,y:r.top};if(Math.abs(x-r.left)<10||!rectSafe(box(x,p.y,size),controls)||!pathSafe(r.left,r.top,x,p.y,size,controls,true))continue;
-        const distance=Math.abs(x-r.left);if(!best||distance<best.distance)best={node:source,label,p,distance};
+      const source=node.matches('.hero-art .floating > span:last-child')?node.closest('.floating'):node;if(!source||source.querySelector('a,button,summary,input,select,textarea,[tabindex],[contenteditable]'))continue;const n=source.getBoundingClientRect();if(!within(n))continue;
+      const cy=n.top+(n.height-size)/2,cx=n.left+(n.width-size)/2;
+      for(const p of [{x:n.left-size-10,y:cy},{x:n.right+10,y:cy},{x:cx,y:n.top-size-10},{x:cx,y:n.bottom+10}]){
+        const distance=Math.hypot(p.x-r.left,p.y-r.top);if(distance<10||distance>Math.min(360,Math.hypot(innerWidth,innerHeight)*.4)||!rectSafe(box(p.x,p.y,size),controls)||!pathSafe(r.left,r.top,p.x,p.y,size,controls,true))continue;
+        if(!best||distance<best.distance)best={node:source,label,p,distance};
       }
     }
     if(!best)return false;
@@ -374,7 +386,7 @@
     const step=phase++%3===1?routines.filter(item=>!item.move)[Math.floor(Math.random()*(routines.length-3))]:{move:true};
     if(step.move){
       bubble.hidden=true;const p=choosePosition(true);if(!p?.travel)pose('tablet');
-      schedule(p?.travel?p.duration+180:1800);
+      schedule(p?.travel?p.duration+(p.semantic?950:180):1800);
     }else{
       pose(step.pose);const duration=Date.now()-lastTip>=20000?showBubble(nextFact()):0;if(duration)lastTip=Date.now();schedule(duration?duration+350:1800);
     }
@@ -412,7 +424,7 @@
     shell.hidden=false;dock.hidden=true;
     scrollTimer=setTimeout(()=>{
       scrolling=false;shell.classList.remove('scroll-follow');
-      if(blocked||document.hidden||open)return;
+      if(blocked||document.hidden||open)return;phase=0;
       const result=choosePosition(false,true);
       if(!result?.travel){pose('idle');resumeRoaming()}
     },125);
