@@ -229,3 +229,17 @@ console.log('PASS: immediate institution hint is deduplicated public branding on
  assert.equal(sandbox.doPost({postData:{contents:JSON.stringify({op:'edgeCatalog'})}}).ok,false);
 }
 console.log('PASS: signed edge sync records contain only public metadata and opaque revisions; changed render and unauthenticated POST denied');
+
+{
+ // Existing onEdit/onChange handler must also refresh institution metadata.
+ let requests=[];props.clear();props.set('PORTFOLIO_EDGE_ENABLED','1');
+ sandbox.rows=()=>[];sandbox.privateRoot=()=>({getFolders:()=>({hasNext:()=>false})});
+ sandbox.listActive=()=>[];sandbox.dispatch=reason=>requests.push(reason);
+ const edit=name=>({range:{getSheet:()=>({getName:()=>name})}});
+ sandbox.portfolioChanged(edit('Özet'));assert.equal(requests.length,0);
+ for(const name of ['CV','Belgeler','Kurum İkonları'])sandbox.portfolioChanged(edit(name));
+ assert.deepEqual(requests,['render','render','render']);
+ sandbox.portfolioChanged({changeType:'REMOVE_ROW'});assert.equal(requests.length,4);
+ props.set('PORTFOLIO_EDGE_ENABLED','0');sandbox.portfolioChanged(edit('Kurum İkonları'));assert.equal(requests.length,4);
+}
+console.log('PASS: existing sheet edit/change trigger includes institution icons, unrelated tab skipped, disabled edge unchanged.');

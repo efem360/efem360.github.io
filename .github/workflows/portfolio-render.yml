@@ -9,7 +9,7 @@ on:
         type: boolean
   schedule:
     # Avoid minute zero, when GitHub scheduled workflows are often busiest.
-    - cron: "7,22,37,52 * * * *"
+    - cron: "7 * * * *"
 permissions:
   contents: read
 concurrency:
@@ -20,7 +20,7 @@ jobs:
     # Never use a paid/private or nonmain runner, or run from a fork.
     if: github.repository == 'efem360/efem360.github.io' && github.ref == 'refs/heads/main' && github.event.repository.visibility == 'public' && github.event.repository.private == false && ((github.event_name == 'workflow_dispatch' && github.actor == 'efem360') || (github.event_name == 'schedule' && vars.PORTFOLIO_EDGE_ENABLED == 'true'))
     runs-on: ubuntu-latest
-    # Allow a cold raster sync to finish and finalize the job; keep the 20-minute
+    # Allow a cold raster sync to finish and finalize the job; keep the one-hour
     # public snapshot expiry and single-run concurrency unchanged.
     timeout-minutes: 15
     environment: portfolio-render
