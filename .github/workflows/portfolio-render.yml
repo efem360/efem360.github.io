@@ -1,6 +1,12 @@
 name: Render protected portfolio previews
 on:
   workflow_dispatch:
+    inputs:
+      edge_sync:
+        description: "Synchronize approved raster derivatives once"
+        required: false
+        default: false
+        type: boolean
   schedule:
     - cron: "*/15 * * * *"
 permissions:
@@ -36,7 +42,7 @@ jobs:
             exit 1
           fi
       - name: Synchronize only validated public raster derivatives to the isolated edge
-        if: vars.PORTFOLIO_EDGE_ENABLED == 'true'
+        if: vars.PORTFOLIO_EDGE_ENABLED == 'true' || (github.event_name == 'workflow_dispatch' && github.actor == 'efem360' && inputs.edge_sync == true)
         env:
           PORTFOLIO_SCRIPT_URL: ${{ secrets.PORTFOLIO_SCRIPT_URL }}
           PORTFOLIO_WORKER_SECRET: ${{ secrets.PORTFOLIO_WORKER_SECRET }}
