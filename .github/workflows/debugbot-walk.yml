@@ -1,0 +1,33 @@
+name: Debug Bot walking regression
+on:
+  pull_request:
+    paths:
+      - 'docs/assets/debug-bot.js'
+      - 'docs/assets/debug-bot.css'
+      - 'tests/debugbot-*.test.cjs'
+      - '.github/workflows/debugbot-walk.yml'
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: 22
+      - name: Offline walking logic regression
+        run: |
+          node --check docs/assets/debug-bot.js
+          node --test tests/debugbot-walk.test.cjs
+      - name: Native controlled desktop and mobile rendering
+        run: |
+          npm install --prefix "$RUNNER_TEMP/debugbot-test" --ignore-scripts --no-save --package-lock=false --no-audit --no-fund playwright@1.66.1
+          export NODE_PATH="$RUNNER_TEMP/debugbot-test/node_modules"
+          export CHROMIUM_EXECUTABLE="$(command -v google-chrome)"
+          test -x "$CHROMIUM_EXECUTABLE"
+          "$CHROMIUM_EXECUTABLE" --version
+          node --test tests/debugbot-native.test.cjs

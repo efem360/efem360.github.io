@@ -127,12 +127,14 @@
 .debugbot-content p{color:#3c2b1c!important}.debugbot-bubble{color:#3c2b1c}
 
 
-/* A scroll follows document coordinates; the return to a safe area is animated. */
+/* Walk with both original foot poses on an unchanged ground line. The shell
+   travels at a constant pace; the character is never bobbed into the air. */
 .debugbot-shell.scroll-follow .debugbot-toggle,.debugbot-shell.catching-up .debugbot-toggle{pointer-events:auto}
-.debugbot-shell.catching-up:not(.no-travel){transition:transform var(--catchup-duration,900ms) linear}
-.debugbot-shell.catching-up:is([data-pose="walk-left"],[data-pose="walk-right"]) .debugbot-sprite{animation:debugbot-run .19s ease-in-out infinite alternate}
-@keyframes debugbot-run{from{transform:translateY(0) rotate(-2deg)}to{transform:translateY(-4px) rotate(2deg)}}
-@media(prefers-reduced-motion:reduce){.debugbot-shell.catching-up .debugbot-sprite{animation:none}}
+.debugbot-shell.walking:not(.no-travel){transition:transform var(--walk-duration,1200ms) linear}
+.debugbot-shell.walking:is([data-pose="walk-left"],[data-pose="walk-right"]) .debugbot-sprite{animation:debugbot-footsteps .32s steps(1,end) infinite;transform-origin:center bottom}
+.debugbot-shell.walking[data-pose="walk-right"] .debugbot-sprite{transform:scaleX(-1)}
+@keyframes debugbot-footsteps{0%,49.999%{background-position:33.333% 0}50%,100%{background-position:66.666% 0}}
+@media(prefers-reduced-motion:reduce){.debugbot-shell.walking .debugbot-sprite{animation:none!important;transform:none}}
 
 
 /* Long-press grab works on both pointer and touch devices; scroll elsewhere is unaffected. */
