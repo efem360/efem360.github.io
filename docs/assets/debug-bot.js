@@ -161,7 +161,7 @@
         if(origin) safe.sort((a,b)=>Math.hypot(a.x-origin.x,a.y-origin.y)-Math.hypot(b.x-origin.x,b.y-origin.y));
         else safe.sort((a,b)=>b.y-a.y||Math.abs(a.x-innerWidth*.5)-Math.abs(b.x-innerWidth*.5));
         chosen=safe[0];
-        if(catchup&&chosen&&origin&&!minimized&&!media.matches&&mode==='active'&&within(box(origin.x,origin.y,size))){
+        if(catchup&&chosen&&origin&&!minimized&&!media.matches&&mode==='active'&&origin.y+size>0&&origin.y<innerHeight){
           const reachable=safe.filter(p=>pathSafe(origin.x,origin.y,p.x,p.y,size,settleObstacles,true));
           if(reachable.length){chosen={x:reachable[0].x,y:reachable[0].y};travel=Math.hypot(chosen.x-origin.x,chosen.y-origin.y)>3}else chosen=rectSafe(box(origin.x,origin.y,size),settleObstacles)?origin:null;
         }else if(catchup&&chosen&&origin&&!minimized&&!media.matches&&mode==='active'&&(origin.y+size<=0||origin.y>=innerHeight)){
@@ -424,7 +424,7 @@
     shell.hidden=false;dock.hidden=true;
     scrollTimer=setTimeout(()=>{
       scrolling=false;shell.classList.remove('scroll-follow');
-      if(blocked||document.hidden||open)return;
+      if(blocked||document.hidden||open)return;phase=0;
       const result=choosePosition(false,true);
       if(!result?.travel){pose('idle');resumeRoaming()}
     },125);

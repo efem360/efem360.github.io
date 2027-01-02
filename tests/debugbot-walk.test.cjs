@@ -71,3 +71,7 @@ test('shuffle uses all 26 facts exactly once and avoids the previous cycle bound
 test('tail uses actual sprite mouth coordinates and compact three semantic blocks',()=>{
  const part=source.slice(source.indexOf('  const facePoints='),source.indexOf('  function placeSpeech('));const ctx=vm.createContext({});vm.runInContext(part+'\nglobalThis.anchor=faceAnchor;',ctx);const r={left:20,top:50,width:76,height:76};assert.equal(ctx.anchor(r,'inspect').y,50+76*93/192);assert.equal(ctx.anchor(r,'show-phone').y,50+76*71/192);assert.notEqual(ctx.anchor(r,'show-phone').y,50+76/2);assert.match(source,/if\(p.side==='below'\)return false/);assert.match(css,/max-width:min\(165px,calc\(100vw - 24px\)\)/);assert.match(source,/debugbot-fact-lead.*debugbot-fact-project.*debugbot-fact-text/);
 });
+
+test('partially clipped scroll catchup walks back, fully offscreen alone flies, next action is walking',()=>{
+ const f=fixture({x:500,y:-30});const p=f.choose(false,true);assert.ok(p.travel);assert.equal(p.flight,false);assert.ok(f.classes.has('walking'));assert.ok(!f.classes.has('flying'));assert.ok(p.y>=4);assert.match(source,/if\(blocked\|\|document.hidden\|\|open\)return;phase=0;/);
+});
