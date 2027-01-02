@@ -47,6 +47,7 @@ class BadgeTest(unittest.TestCase):
             browser=pw.chromium.launch(headless=True,executable_path=exe,args=["--disable-dev-shm-usage"])
             try:
                 page=browser.new_page()
+                page.route("https://**/*",lambda route:route.abort())
                 page.set_content(f'<main>{initial}<div id="more" hidden>{additional}</div><button id="expand">Expand to see all</button></main><script>const more=document.getElementById("more");const content=more.innerHTML;more.innerHTML="";document.getElementById("expand").onclick=e=>{{e.target.textContent="Collapse to see less";setTimeout(()=>{{more.hidden=false;more.innerHTML=content}},80)}};</script>')
                 self.assertEqual(len(collect_google_page(page)),24)
                 page.set_content(f'<main>{initial}<button>Expand to see all</button></main>')
