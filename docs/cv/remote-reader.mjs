@@ -50,7 +50,7 @@ function selectors(rows,current,target){target.replaceChildren();const people=ne
   // Decode the opening view; later flips use the already fetched full raster set.
   const first=book.children[wanted].querySelector("img");if(first.decode)await first.decode();
   $("source-state").hidden=true;document.querySelector(".reader").hidden=false;
-  await script("reader.js?v=remote1");
+  await script("reader.js?v=navqr1");
  }catch(err){provider?.close();showState(messages.fail);console.warn("CV source unavailable",err?.name||"Error",Number(err?.status)||0,err?.reason||"");}
 })();
 
