@@ -1,5 +1,5 @@
 {
-  "checked_at": "2027-01-02T06:55:03Z",
+  "checked_at": "2027-01-02T07:01:43Z",
   "metrics": {
     "gmh_firefox": null,
     "greasy": {
@@ -69,7 +69,7 @@
       "downloads": 1
     },
     "analytics": {
-      "visitors": 7
+      "visitors": 8
     },
     "bio": {
       "visitors": 26
@@ -77,25 +77,25 @@
     "opera": null
   },
   "source_checked_at": {
-    "greasy": "2027-01-02T06:55:03Z",
-    "firefox": "2027-01-02T06:55:03Z",
-    "edge": "2027-01-02T06:55:03Z",
-    "chrome": "2027-01-02T06:55:03Z",
-    "ytmh": "2027-01-02T06:55:03Z",
-    "userscripts": "2027-01-02T06:55:03Z",
-    "gmh": "2027-01-02T06:55:03Z",
-    "ytmh_traffic": "2027-01-02T06:55:03Z",
-    "userscripts_releases": "2027-01-02T06:55:03Z",
-    "userscripts_traffic": "2027-01-02T06:55:03Z",
-    "gmh_releases": "2027-01-02T06:55:03Z",
-    "gmh_traffic": "2027-01-02T06:55:03Z",
-    "speech": "2027-01-02T06:55:03Z",
-    "speech_releases": "2027-01-02T06:55:03Z",
-    "speech_traffic": "2027-01-02T06:55:03Z",
-    "gmh_edge": "2027-01-02T06:55:03Z",
-    "gmh_chrome": "2027-01-02T06:55:03Z",
-    "analytics": "2027-01-02T06:55:03Z",
-    "bio": "2027-01-02T06:55:03Z"
+    "greasy": "2027-01-02T07:01:43Z",
+    "firefox": "2027-01-02T07:01:43Z",
+    "edge": "2027-01-02T07:01:43Z",
+    "chrome": "2027-01-02T07:01:43Z",
+    "ytmh": "2027-01-02T07:01:43Z",
+    "userscripts": "2027-01-02T07:01:43Z",
+    "gmh": "2027-01-02T07:01:43Z",
+    "ytmh_traffic": "2027-01-02T07:01:43Z",
+    "userscripts_releases": "2027-01-02T07:01:43Z",
+    "userscripts_traffic": "2027-01-02T07:01:43Z",
+    "gmh_releases": "2027-01-02T07:01:43Z",
+    "gmh_traffic": "2027-01-02T07:01:43Z",
+    "speech": "2027-01-02T07:01:43Z",
+    "speech_releases": "2027-01-02T07:01:43Z",
+    "speech_traffic": "2027-01-02T07:01:43Z",
+    "gmh_edge": "2027-01-02T07:01:43Z",
+    "gmh_chrome": "2027-01-02T07:01:43Z",
+    "analytics": "2027-01-02T07:01:43Z",
+    "bio": "2027-01-02T07:01:43Z"
   },
   "stale_sources": [],
   "successful_sources": [
