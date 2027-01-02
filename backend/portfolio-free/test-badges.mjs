@@ -40,7 +40,15 @@ assert.match(source,/for\(let i=0;i<3;i\+\+\)/);
 assert.match(source,/const first=!docLoaded;docLoaded=true/);
 console.log('PASS: unknown catalogue shows three loading dots, true empty state only after response');
 
-assert.match(source,/const includesDocuments=\(\)=>active==="all"\|\|active==="documents"/);
-assert.match(source,/host\.append\(panel\);render\(\);refreshBadges\(\);refreshInstitutionHints\(\);refreshDocuments\(\)/);
+assert.match(source,/const includesDocuments=\(\)=>active==="documents"/);
+assert.match(source,/host\.append\(panel\);render\(\);refreshBadges\(\);/);
 assert(source.indexOf("if(includesDocuments())for(const group")<source.indexOf('for(const platform of ["google","github"])'));
-console.log("PASS: All automatically loads documents, institution groups first; no click required");
+assert.match(source,/let active="google"/);
+assert.doesNotMatch(source,/\["all",|active[!=]=="all"/);
+const labelBlock=source.slice(source.indexOf('const labels='),source.indexOf('const lang='));
+const localized=vm.runInNewContext(labelBlock+';labels');
+assert.equal(Object.keys(localized).length,60);
+assert.equal(localized.tr[0],'Sertifikalar');
+assert.equal(localized.en[0],'Certificates');
+for(const values of Object.values(localized)){assert.equal(values.length,3);assert.ok(values.every(v=>typeof v==='string'&&v.trim()));}
+console.log("PASS: all 60 translated certificate titles, three isolated categories, default Google, document loading only on selection.");
