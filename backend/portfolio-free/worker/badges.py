@@ -37,21 +37,66 @@ def github_badges(html):
     return out[:500]
 
 def google_badges(html):
+    """Return distinct earned cards, not distinct artwork; preserve old IDs for unique art."""
+    from collections import Counter
     from lxml import html as LH
-    dom=LH.fromstring(html);out=[];seen=set()
-    for card in dom.xpath("//*[contains(concat(' ',normalize-space(@class),' '),' badge ') and .//h4[contains(@class,'badge-title')]]"):
+    dom=LH.fromstring(html); earned=[]
+    cards=dom.xpath("//*[contains(concat(' ',normalize-space(@class),' '),' badge ') and .//h4[contains(@class,'badge-title')]]")
+    for card in cards:
         names=card.xpath(".//h4[contains(@class,'badge-title')]")
         imgs=card.xpath(".//*[contains(@class,'badge-icon-wrapper')]//img")
-        if not names or not imgs:continue
-        title=text(names[0].text_content()); asset=approved_asset(imgs[0].get("src",""),"google")
-        if not title or not asset or asset in seen:continue
-        seen.add(asset);dates=card.xpath(".//*[contains(@class,'badge-date')]/text()")
+        dates=card.xpath(".//*[contains(@class,'badge-date')]/text()")
+        date=text("".join(dates),80) or ""
+        # Only an explicit in-progress state is excluded; unknown/missing earned
+        # evidence is a collection failure, not permission to publish fewer badges.
+        marker=" ".join([date,card.get("class",""),card.get("aria-label","")])
+        if re.search(r"\bin[ -]progress\b|\bnot[ -]earned\b",marker,re.I):continue
+        try:
+            if not date:raise ValueError()
+            datetime.strptime(date,"%b %d, %Y")
+        except ValueError:
+            raise RuntimeError("Google badge lacks a verified earned date")
+        title=text(names[0].text_content()) if len(names)==1 else None
+        asset=approved_asset(imgs[0].get("src",""),"google") if len(imgs)==1 else None
+        if not title or not asset:raise RuntimeError("Incomplete Google earned badge")
         counters=card.xpath(".//*[contains(@class,'badge-icon-counter')]/text()")
-        count="".join(counters).strip(); date=text("".join(dates),80) or ""
+        count="".join(counters).strip()
         counter=int(count) if re.fullmatch(r"[0-9]{1,4}",count) and int(count)>0 else None
-        out.append({"platform":"google","id":hashlib.sha256(asset.encode()).hexdigest()[:24],"title":title+(" · x"+count if counter and counter>1 else ""),"description":date or title,"image":asset,**({"counter":counter} if counter else {})})
-    if not out:raise RuntimeError("No reliably parsed Google badges")
-    return out[:500]
+        earned.append((title,asset,date,counter))
+    if not earned or len(earned)>500:raise RuntimeError("Invalid Google earned badge count")
+    identities={(record[0],record[1]) for record in earned}
+    if len(identities)!=len(earned):raise RuntimeError("Duplicate Google earned badge identity")
+    artwork_counts=Counter(record[1] for record in earned)
+    out=[]
+    for title,asset,date,counter in earned:
+        identity=asset if artwork_counts[asset]==1 else asset+"\0"+title
+        out.append({"platform":"google","id":hashlib.sha256(identity.encode()).hexdigest()[:24],
+                    "title":title+(" · x"+str(counter) if counter and counter>1 else ""),
+                    "description":date,"image":asset,**({"counter":counter} if counter else {})})
+    return out
+
+def collect_google_page(page):
+    """Expand the official public profile's earned-badge grid before parsing."""
+    titles=page.locator("h4.badge-title")
+    titles.first.wait_for(timeout=12000)
+    expand=page.get_by_role("button",name="Expand to see all",exact=True)
+    collapse=page.get_by_role("button",name="Collapse to see less",exact=True)
+    initial=titles.count()
+    # The real profile currently shows the first 16 cards until expanded.
+    # Wait for the accessible control when at that boundary; an ambiguous
+    # collapsed state must keep the last verified snapshot.
+    if initial>=16 and not expand.is_visible() and not collapse.is_visible():
+        try:expand.wait_for(state="visible",timeout=4000)
+        except Exception:raise RuntimeError("Google badge expansion status not verified")
+    if expand.is_visible():
+        if expand.count()!=1:raise RuntimeError("Ambiguous Google badge expansion")
+        expand.click(timeout=4000)
+        collapse.wait_for(state="visible",timeout=12000)
+        page.wait_for_function("(initial) => document.querySelectorAll('h4.badge-title').length > initial",arg=initial,timeout=12000)
+        if expand.is_visible():raise RuntimeError("Google badge expansion incomplete")
+    snapshot=page.content()
+    if page.locator("h4.badge-title").count()<initial:raise RuntimeError("Google badge grid changed during read")
+    return google_badges(snapshot)
 
 def github_unlock_date(value):
     """Return an ISO calendar date only from a valid official UTC datetime."""
@@ -121,8 +166,7 @@ def live_google():
         r=client.get(GOOGLE_PROFILE,headers={"Accept":"text/html","Accept-Language":"en-US,en;q=0.9","User-Agent":"efem360-portfolio-badges/1.0"})
         r.raise_for_status()
         if r.status_code!=200:raise RuntimeError("Unexpected Google profile response")
-        try:return google_badges(r.text)
-        except RuntimeError:pass
+        # An HTTP response alone cannot prove the absence of a collapsed grid.
     # The observed public profile uses client-rendered badge tiles. An anonymous
     # disposable browser reads only public page DOM, without account/cookies.
     from playwright.sync_api import sync_playwright
@@ -132,8 +176,7 @@ def live_google():
             ctx=browser.new_context(locale="en-US",accept_downloads=False)
             page=ctx.new_page()
             page.goto(GOOGLE_PROFILE,wait_until="domcontentloaded",timeout=20000)
-            page.locator("h4.badge-title").first.wait_for(timeout=12000)
             if urlparse(page.url).netloc!="me.developers.google.com":raise RuntimeError("Unexpected profile redirect")
-            return google_badges(page.content())
+            return collect_google_page(page)
         finally:browser.close()
 
