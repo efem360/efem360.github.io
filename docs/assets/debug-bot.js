@@ -28,10 +28,10 @@
   const key='efem360.debugbot.mode';
   let mode='active';try{const m=localStorage.getItem(key);if(['active','paused','minimized'].includes(m))mode=m}catch{}
   let timer=0,bubbleTimer=0,sequenceTimer=0,raf=0,posIndex=0,tipIndex=0,quizIndex=0,profileIndex=0,phase=0,open=false,tab='tip',blocked=false,preloaded=false,hovered=false,lastTravelFrom=null,goalIndex=0,scrollTimer=0,catchupTimer=0,scrolling=false,lastScrollY=window.scrollY,lastKnown=null;
-  let pressState=null,holdTimer=0,suppressClick=false,speechUntil=0,walkTimer=0,borrow=null,returningClone=null,borrowTimer=0,lastBorrow=Date.now(),lastTip=0;
+  let pressState=null,holdTimer=0,suppressClick=false,speechUntil=0,walkTimer=0,borrow=null,returningItem=null,borrowTimer=0,returnTimer=0,fleeTimer=0,lastBorrow=Date.now(),lastTip=0;
   function save(){try{localStorage.setItem(key,mode)}catch{}}
   function stopWalk(){clearTimeout(walkTimer);walkTimer=0;shell.classList.remove('walking','running','flying');shell.style.removeProperty('--walk-duration');shell.style.removeProperty('--flight-duration')}
-  function clear(){cancelBorrow();clearTimeout(timer);clearTimeout(bubbleTimer);clearTimeout(sequenceTimer);stopWalk();timer=0;bubbleTimer=0;sequenceTimer=0;speechUntil=0;bubble.hidden=true}
+  function clear(keepCarry=false){if(keepCarry){clearTimeout(borrowTimer);borrowTimer=0}else cancelBorrow();clearTimeout(fleeTimer);fleeTimer=0;clearTimeout(timer);clearTimeout(bubbleTimer);clearTimeout(sequenceTimer);stopWalk();timer=0;bubbleTimer=0;sequenceTimer=0;speechUntil=0;bubble.hidden=true}
   // Keep each autonomous journey on one ground line and match the foot cycle to distance.
   const walkDuration=(fromX,toX,speed=105)=>Math.max(360,Math.round(Math.abs(toX-fromX)*1000/speed));
   function beginWalk(from,to,speed=105){
@@ -156,7 +156,7 @@
       shell.hidden=false;dock.hidden=true;
       if(catchup)shell.classList.add('catching-up');
       duration=flight?beginFlight(origin,chosen):beginWalk(origin,chosen,fast?260:105);
-      if(catchup){clearTimeout(catchupTimer);catchupTimer=setTimeout(()=>{shell.classList.remove('catching-up');if(!open&&!scrolling){pose('idle');schedule()}},duration+60)}
+      if(catchup){clearTimeout(catchupTimer);catchupTimer=setTimeout(()=>{shell.classList.remove('catching-up');if(!open&&!scrolling){pose('idle');resumeRoaming()}},duration+60)}
     }
     target.style.transform='translate3d('+chosen.x+'px,'+chosen.y+'px,0)';
     shell.hidden=minimized;dock.hidden=!minimized;lastKnown={x:chosen.x,y:chosen.y};
@@ -165,7 +165,7 @@
   function placeSpeech(el,interactive=false){
     if(shell.hidden)return false;
     let r=shell.getBoundingClientRect();
-    const b=el.getBoundingClientRect(),gap=11;
+    const b=el.getBoundingClientRect(),gap=interactive?11:6;
     const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
     const textObstacles=blockers(true),controlObstacles=interactive?blockers(false):textObstacles;
     const possible=(r)=>{
@@ -176,7 +176,14 @@
       for(const y of [clamp(r.top-12,6,innerHeight-b.height-6),clamp(r.bottom-b.height+12,6,innerHeight-b.height-6)]){
         list.push({x:r.left-b.width-gap,y,side:'left'},{x:r.right+gap,y,side:'right'});
       }
-      return list.filter(p=>within({left:p.x,top:p.y,right:p.x+b.width,bottom:p.y+b.height}));
+      return list.filter(p=>{
+        if(!within({left:p.x,top:p.y,right:p.x+b.width,bottom:p.y+b.height}))return false;
+        if(interactive)return true;
+        // Autonomous speech must meet a real side of the mascot, not just point from afar.
+        const vertical=p.side==='left'||p.side==='right';
+        const overlap=vertical?Math.min(p.y+b.height,r.bottom)-Math.max(p.y,r.top):Math.min(p.x+b.width,r.right)-Math.max(p.x,r.left);
+        return overlap>=Math.min(12,vertical?b.height:b.width);
+      });
     };
     const fits=(p,obstacles)=>rectSafe({left:p.x,top:p.y,right:p.x+b.width,bottom:p.y+b.height},obstacles);
     let p=possible(r).find(p=>fits(p,textObstacles));
@@ -211,7 +218,7 @@
   function readingDuration(text){
     const chars=Array.from(text.trim()).length;
     const words=text.trim().split(/\s+/u).filter(Boolean).length;
-    return Math.max(6500,Math.min(18000,1900+Math.max(chars*75,words*350)));
+    return Math.max(10000,Math.min(22000,3300+Math.max(chars*115,words*620)));
   }
   function showBubble(text){
     if(open||blocked||mode!=='active'||media.matches||document.hidden||shell.hidden)return 0;
@@ -258,41 +265,61 @@
   // move the source node, copy form values, navigate, or intercept its events.
   const borrowLabels=new Set(['AUTOMATION','AI','NODE.JS','REACT','JAVASCRIPT','OPEN SOURCE','SPEECH APPS']);
   function decorativeLabel(node){
-    if(node.closest('a,button,summary,input,select,textarea,[tabindex],[contenteditable]'))return '';
+    if(!node.closest('[aria-hidden="true"]')||node.closest('a,button,summary,input,select,textarea,[tabindex],[contenteditable]'))return '';
     const text=node.textContent.trim();
     if(node.matches('.skill-number[aria-hidden="true"]'))return /^0[1-8]$/.test(text)?text:'';
     return node.matches('.hero-art .floating > span:last-child')&&borrowLabels.has(text)?text:'';
   }
+  function revealBorrowed(item){item?.node?.classList.remove('debugbot-source-hidden');item?.clone?.remove()}
   function cancelBorrow(){
-    clearTimeout(borrowTimer);borrowTimer=0;
-    if(borrow){borrow.clone?.remove();borrow=null;}
-    returningClone?.remove();returningClone=null;
+    clearTimeout(borrowTimer);borrowTimer=0;clearTimeout(returnTimer);returnTimer=0;
+    if(borrow||returningItem)lastBorrow=Date.now();revealBorrowed(borrow);borrow=null;revealBorrowed(returningItem);returningItem=null;
     shell.classList.remove('carrying');
+  }
+  function fleeBurst(legs=2){
+    clearTimeout(fleeTimer);fleeTimer=0;
+    if(!legs||open||blocked||document.hidden||media.matches||scrolling||pressState){schedule(1300);return}
+    const p=choosePosition(true,false,true);
+    if(!p?.travel){pose('surprised');schedule(1200);return}
+    fleeTimer=setTimeout(()=>fleeBurst(legs-1),p.duration+180);
   }
   function returnBorrow(flee=false){
     if(!borrow)return false;
     const item=borrow;const clone=item.clone;const from=clone?.getBoundingClientRect();const to=item.node.isConnected?item.node.getBoundingClientRect():null;
-    clearTimeout(borrowTimer);borrowTimer=0;borrow=null;shell.classList.remove('carrying');
+    clearTimeout(borrowTimer);borrowTimer=0;borrow=null;shell.classList.remove('carrying');lastBorrow=Date.now();
+    revealBorrowed(returningItem);returningItem=null;clearTimeout(returnTimer);
     if(clone&&from&&to&&!media.matches&&!document.hidden&&!blocked&&to.bottom>0&&to.top<innerHeight){
-      returningClone?.remove();returningClone=clone;document.body.append(clone);clone.classList.add('returning');clone.style.left=from.left+'px';clone.style.top=from.top+'px';clone.getBoundingClientRect();
-      clone.style.transform='translate3d('+(to.left-from.left)+'px,'+(to.top-from.top)+'px,0)';setTimeout(()=>{clone.remove();if(returningClone===clone)returningClone=null},500);
-    }else clone?.remove();
-    if(flee&&!open&&!blocked&&!document.hidden&&!media.matches){freeze();const p=choosePosition(true,false,true);schedule(p?.travel?p.duration+400:1000)}else schedule(900);
+      returningItem=item;document.body.append(clone);clone.classList.add('returning');clone.style.left=from.left+'px';clone.style.top=from.top+'px';clone.getBoundingClientRect();
+      clone.style.transform='translate3d('+(to.left-from.left)+'px,'+(to.top-from.top)+'px,0)';
+      returnTimer=setTimeout(()=>{revealBorrowed(item);if(returningItem===item)returningItem=null;returnTimer=0},500);
+    }else revealBorrowed(item);
+    if(flee&&!open&&!blocked&&!document.hidden&&!media.matches){freeze();fleeBurst(2)}else schedule(900);
     return true;
   }
+  function patrolBorrow(){
+    clearTimeout(borrowTimer);borrowTimer=0;
+    if(!borrow?.clone)return;
+    if(!borrow.node.isConnected||blocked||document.hidden||media.matches||mode!=='active'||shell.hidden){cancelBorrow();schedule();return}
+    if(scrolling||pressState||hovered||shell.classList.contains('catching-up'))return;
+    const p=choosePosition(true,false,borrow.fast===true);borrow.fast=false;
+    if(!p?.travel)pose('tablet');
+    // Carry remains until direct interaction or a safety cleanup, not a time limit.
+    borrowTimer=setTimeout(patrolBorrow,p?.travel?p.duration+550:1800);
+  }
+  function resumeRoaming(delay=750){if(borrow?.clone)patrolBorrow();else schedule(delay)}
   function tryBorrow(){
     if(borrow||Date.now()-lastBorrow<45000||open||blocked||scrolling||pressState||media.matches||document.hidden||shell.hidden)return false;
     const r=shell.getBoundingClientRect(),size=r.width,controls=blockers(false);let best=null;
     for(const node of document.querySelectorAll('.hero-art .floating > span:last-child,.skill-number[aria-hidden="true"]')){
       const label=decorativeLabel(node);if(!label||!node.getClientRects().length||getComputedStyle(node).visibility!=='visible')continue;
-      const n=node.getBoundingClientRect();if(!within(n)||Math.abs(n.top+n.height/2-(r.top+r.height/2))>size*.9)continue;
+      const source=node.matches('.hero-art .floating > span:last-child')?node.closest('.floating'):node;if(!source||source.querySelector('a,button,summary,input,select,textarea,[tabindex],[contenteditable]'))continue;const n=source.getBoundingClientRect();if(!within(n)||Math.abs(n.top+n.height/2-(r.top+r.height/2))>size*.9)continue;
       for(const x of [n.left-size-10,n.right+10]){
         const p={x,y:r.top};if(Math.abs(x-r.left)<10||!rectSafe(box(x,p.y,size),controls)||!pathSafe(r.left,r.top,x,p.y,size,controls,true))continue;
-        const distance=Math.abs(x-r.left);if(!best||distance<best.distance)best={node,label,p,distance};
+        const distance=Math.abs(x-r.left);if(!best||distance<best.distance)best={node:source,label,p,distance};
       }
     }
     if(!best)return false;
-    lastBorrow=Date.now();borrow={node:best.node,label:best.label,clone:null};
+    lastBorrow=Date.now();borrow={node:best.node,label:best.label,clone:null,fast:true};
     const duration=beginWalk({x:r.left,y:r.top},best.p);shell.style.transform='translate3d('+best.p.x+'px,'+best.p.y+'px,0)';
     borrowTimer=setTimeout(()=>{
       if(!borrow||!borrow.node.isConnected||blocked||document.hidden||scrolling||media.matches){cancelBorrow();schedule();return}
@@ -301,8 +328,8 @@
         const clone=make('span','debugbot-borrowed',borrow.label);clone.setAttribute('aria-hidden','true');clone.addEventListener('click',e=>{e.stopPropagation();returnBorrow(true)});
         // The little prop appears at its source and lifts into the robot's grasp.
         const n=borrow.node.getBoundingClientRect(),parent=shell.getBoundingClientRect();clone.style.setProperty('--lift-x',(n.left-parent.left)+'px');clone.style.setProperty('--lift-y',(n.top-parent.top)+'px');
-        shell.append(clone);borrow.clone=clone;shell.classList.add('carrying');pose('surprised');
-        borrowTimer=setTimeout(()=>{if(!borrow)return;const p=choosePosition(true,false,true);borrowTimer=setTimeout(()=>returnBorrow(false),Math.min(6500,Math.max(2300,(p?.duration||0)+1600)));},450);
+        shell.append(clone);borrow.clone=clone;borrow.node.classList.add('debugbot-source-hidden');shell.classList.add('carrying');pose('surprised');
+        borrowTimer=setTimeout(patrolBorrow,450);
       },850);
     },duration+70);
     return true;
@@ -347,7 +374,7 @@
     if(blocked||document.hidden){finishHold(null,true);clear();clearTimeout(scrollTimer);clearTimeout(catchupTimer);scrolling=false;shell.classList.remove('scroll-follow','catching-up');closePanel(false);shell.hidden=true;dock.hidden=true;return}
     if(!open){preloadPoses();choosePosition(false);pose('idle');schedule()}
   }
-  function updatePlacement(){if(raf)return;raf=requestAnimationFrame(()=>{raf=0;if(!blocked&&!document.hidden&&!pressState){if(open){if(!shell.hidden)placeSpeech(panel,true)}else if(!scrolling&&!shell.classList.contains('catching-up')){bubble.hidden=true;choosePosition(false)}}})}
+  function updatePlacement(){if(raf)return;raf=requestAnimationFrame(()=>{raf=0;if(!blocked&&!document.hidden&&!pressState){if(open){if(!shell.hidden)placeSpeech(panel,true)}else if(!scrolling&&!shell.classList.contains('catching-up')){if(!bubble.hidden&&Date.now()<speechUntil){if(placeSpeech(bubble))return;speechUntil=0}bubble.hidden=true;choosePosition(false)}}})}
   function followScroll(){
     const now=window.scrollY,delta=now-lastScrollY;lastScrollY=now;
     if(!delta||blocked||document.hidden||pressState||open||mode!=='active'||media.matches){updatePlacement();return}
@@ -355,7 +382,7 @@
     // character enter from the scroll direction if the document carries it out of view.
     const r=shell.hidden?lastKnown:(()=>{const a=shell.getBoundingClientRect();return {x:a.left,y:a.top}})();
     if(!r){updatePlacement();return}
-    scrolling=true;hovered=false;clear();clearTimeout(scrollTimer);clearTimeout(catchupTimer);
+    scrolling=true;hovered=false;clear(!!borrow?.clone);clearTimeout(scrollTimer);clearTimeout(catchupTimer);
     shell.classList.remove('catching-up');shell.classList.add('no-travel','scroll-follow');
     const size=parseFloat(getComputedStyle(shell).getPropertyValue('--bot-size'))||76;
     const x=Math.max(8,Math.min(innerWidth-size-8,r.x));
@@ -367,7 +394,7 @@
       scrolling=false;shell.classList.remove('scroll-follow');
       if(blocked||document.hidden||open)return;
       const result=choosePosition(false,true);
-      if(!result?.travel){pose('idle');schedule()}
+      if(!result?.travel){pose('idle');resumeRoaming()}
     },125);
   }
   // A normal mouse drag activates after a few pixels; a stationary two-second
@@ -443,12 +470,12 @@
   window.addEventListener('pointercancel',e=>finishHold(e,true));
   window.addEventListener('blur',()=>finishHold(null,true));
   // Pointer hover never freezes autonomous roaming. Keyboard focus still pauses it.
-  toggle.addEventListener('focus',()=>{if(open||pressState||!toggle.matches(':focus-visible'))return;hovered=true;freeze();clear()});toggle.addEventListener('blur',()=>{hovered=false;schedule()});close.addEventListener('click',()=>closePanel());
+  toggle.addEventListener('focus',()=>{if(open||pressState||!toggle.matches(':focus-visible'))return;hovered=true;freeze();clear(!!borrow?.clone)});toggle.addEventListener('blur',()=>{hovered=false;resumeRoaming()});close.addEventListener('click',()=>closePanel());
   pause.addEventListener('click',()=>{if(media.matches)return;mode=mode==='paused'?'active':'paused';save();clear();pose('idle');render();pause.focus()});
   minimize.addEventListener('click',()=>{mode='minimized';save();clear();closePanel(false);choosePosition(false);if(!dock.hidden)dock.focus()});
   for(const [name,b] of [['tip',tipTab],['quiz',quizTab],['profiles',profileTab]])b.addEventListener('click',()=>{tab=name;poseSequence(name==='quiz'?['question','tablet-think']:name==='profiles'?['phone','whisper','show-phone']:['read','think']);render()});
   document.addEventListener('keydown',e=>{if(e.key==='Escape'&&borrow){e.preventDefault();returnBorrow(false)}else if(e.key==='Escape'&&open){e.preventDefault();closePanel()}});
-  document.addEventListener('visibilitychange',refresh);
+  document.addEventListener('visibilitychange',refresh);window.addEventListener('pagehide',()=>clear());
   document.addEventListener('toggle',e=>{if(e.target.matches?.('.language-switch,.country-switch'))refresh()},true);
   const consent=document.querySelector('#analytics-consent');if(consent)new MutationObserver(refresh).observe(consent,{attributes:true,attributeFilter:['hidden']});
   window.addEventListener('resize',updatePlacement,{passive:true});window.addEventListener('scroll',followScroll,{passive:true});
