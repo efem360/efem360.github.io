@@ -84,17 +84,19 @@ export async function serve(request,env,now=Date.now()){
  if(u.pathname!=='/api')return fail(404);
  try{
   const q=u.searchParams,op=q.get('op')||'catalog';
-  if(!['catalog','institutions','open','manifest','page','preview','bundle'].includes(op))return fail(404);
+  if(!['catalog','institutions','open','cover','manifest','page','preview','bundle'].includes(op))return fail(404);
   const snapshot=await env.PORTFOLIO_KV.get([ACTIVE,VERIFIED],{type:'json',cacheTtl:30});
   const records=await effectiveSnapshot(snapshot.get(ACTIVE),snapshot.get(VERIFIED),now);
   if(op==='catalog')return json({ok:true,...catalogue(records,q.get('documentCategories')==='1')});
   if(op==='institutions'){const seen=new Set(),institutions=[];for(const x of records){const {row}=x;if(row.kind==='document'&&row.icon?.src&&row.institution&&!seen.has(row.icon.code)){seen.add(row.icon.code);institutions.push({institution:row.institution,icon:row.icon})}}return json({ok:true,schemaVersion:1,institutions})}
-  const r=op==='open'?records.find(x=>x.row.kind==='cv'&&x.row.personId===q.get('personId')&&x.row.language===q.get('lang')):records.find(x=>x.row.id===q.get('id'));
+  if(op==='cover'&&(!/^[a-z0-9][a-z0-9-]{0,39}$/.test(q.get('personId')||'')||!/^[a-z]{2,3}(?:-[a-z0-9]{2,8}){0,2}$/.test(q.get('lang')||'')||!/^[1-9][0-9]{0,3}$/.test(q.get('n')||'')||Number(q.get('n'))>1000))return fail(404);
+  const r=(op==='open'||op==='cover')?records.find(x=>x.row.kind==='cv'&&x.row.personId===q.get('personId')&&x.row.language===q.get('lang')):records.find(x=>x.row.id===q.get('id'));
   if(!r){if(op==='open')return json({ok:true,mode:'not-found',catalog:catalogue(records,false,true)});return fail(404)}
   if(!r.available)return fail();
   const {row,manifest,revision}=r;
   if(op==='preview'&&row.kind!=='document')return fail(404);
   if(op==='manifest')return json({ok:true,...manifest});
+  if(op==='cover'){const n=Math.min(Number(q.get('n')),manifest.pages);const common={ok:true,mode:'cover',id:row.id,revision,title:row.title,manifest,n,mime:'image/webp'};return streamPart(env.PORTFOLIO_KV,dataKey(r,'p'+n),JSON.stringify(common).slice(0,-1)+',"data":','}');}
   if(op==='open'||op==='bundle'){
    const common=op==='open'?{ok:true,id:row.id,catalog:catalogue(records,false,true),manifest,...(q.get('cache')==='1'?{revision}:{})}:{ok:true,manifest};
    if(op==='open'&&q.get('cache')==='1'&&q.get('known')===revision)return json({...common,mode:'cached'});
@@ -112,7 +114,7 @@ async function handle(request,env){
  // The only fallback is the already-existing public raster-only Apps Script.
  // Never proxy an arbitrary URL, source operation, method, or credential.
  if(response.status!==503||request.method!=='GET')return response;
- const q=new URL(request.url),allowed=['catalog','institutions','open','manifest','page','preview','bundle'];
+ const q=new URL(request.url),allowed=['catalog','institutions','open','cover','manifest','page','preview','bundle'];
  if(q.pathname!=='/api'||!allowed.includes(q.searchParams.get('op')||'catalog')||
     !/^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/.test(env.PORTFOLIO_PROTECTED_ORIGIN||''))return response;
  try{

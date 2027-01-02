@@ -335,6 +335,20 @@ function openDocument(q){
  const payload=bundleData(r,m,f);
  return {id:r.id,catalog,...payload,...(q.cache==='1'?{revision}:{})};
 }
+// One authorized CV route, one prepared raster. No unrelated catalogue or logo read.
+function coverDocument(q){
+ if(typeof q.personId!=='string'||!/^[a-z0-9][a-z0-9-]{0,39}$/.test(q.personId)||typeof q.lang!=='string'||!/^[a-z]{2,3}(?:-[a-z0-9]{2,8}){0,2}$/.test(q.lang))throw Error('route');
+ const requested=Number(q.n);if(typeof q.n!=='string'||!/^[1-9][0-9]{0,3}$/.test(q.n)||requested>MAX_PAGES)throw Error('page');
+ const matches=rows('cv').filter(r=>r.kind==='cv'&&r.personId===q.personId&&r.language===q.lang);if(matches.length!==1)throw Error('route');
+ const r=resolve(matches[0]),m=manifest(r),f=checkedFolder(m.folder);
+ if(!f.getName().startsWith('pv-'+r.id+'-'+r.version+'-'))throw Error('folder mismatch');
+ const n=Math.min(requested,m.pages),image=singleFile(f,pageName(n)),size=image.getSize();
+ if(image.getMimeType()!=='image/webp'||!Number.isSafeInteger(size)||size<12||size>12*1024*1024)throw Error('invalid page');
+ const bytes=image.getBlob().getBytes();if(!webp(bytes)||bytes.length>12*1024*1024)throw Error('invalid raster');
+ activeSource(r.id,r.version,'cv');
+ const ready=readReady(r.id);if(!ready||ready.version!==r.version||ready.folder!==m.folder)throw Error('render changed');
+ return {mode:'cover',id:r.id,revision:viewRevision(r,m),title:publicRow(r).title,manifest:{pages:m.pages,width:m.width,height:m.height},n,mime:'image/webp',data:Utilities.base64Encode(bytes)};
+}
 function doGet(e){
  try{
   const q=e&&e.parameter||{},op=q.op||'catalog';
@@ -343,6 +357,7 @@ function doGet(e){
   if(op==='institutions')return json({ok:true,schemaVersion:1,institutions:publishedInstitutions()});
   if(op==='badges'){if(badgeDue())dispatch('badges');return json({ok:true,...badgeData()})}
   if(op==='open')return json({ok:true,...openDocument(q)});
+  if(op==='cover')return json({ok:true,...coverDocument(q)});
   if(!['manifest','page','bundle','preview'].includes(op))return fail();
   const kind=op==='preview'?'document':undefined;
   const r=activeSource(q.id,undefined,kind),m=manifest(r),f=checkedFolder(m.folder);
