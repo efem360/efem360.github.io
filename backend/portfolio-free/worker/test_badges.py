@@ -52,7 +52,7 @@ class BadgeTest(unittest.TestCase):
                 records=collect_google_page(page)
                 self.assertEqual(len(records),30)
                 self.assertTrue(all(r["description"]=="Official fixture explanation. "+"Long explanation. "*15+".ends" for r in records))
-                page.locator("#detail p").evaluate("el=>el.remove()")
+                page.locator("#detail p").evaluate("el=>el.className='unverified-description'")
                 with self.assertRaises(RuntimeError):collect_google_page(page)
                 page.set_content(f'<main>{initial}<button>Expand to see all</button></main>')
                 # Failure path with an ambiguous expansion control is immediate,
