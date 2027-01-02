@@ -21,6 +21,9 @@ class Test(unittest.TestCase):
         self.assertEqual(sum(x=='edgePage' for x,_ in src.calls),8)
         self.assertTrue(edge.data[ACTIVE]['records'][0]['bundled'])
         src.calls.clear();edge.writes=0;self.assertEqual(sync(src,edge),2);self.assertEqual(edge.writes,1);self.assertFalse(any(x=='edgePage' for x,_ in src.calls))
+    def test_snapshot_expires_after_exactly_one_hour(self):
+        s=Source([row(1)]);e=Edge();sync(s,e);a=e.data[ACTIVE]
+        self.assertEqual(a['expiresAt']-a['createdAt'],60*60*1000)
     def test_source_removal_and_stale_guard(self):
         s=Source([row(1)]);e=Edge();sync(s,e);s.rows=[];e.writes=0;sync(s,e);self.assertEqual(e.data[ACTIVE]['records'],[])
         s=Source([row(2)]);s.change=True;e=Edge()
