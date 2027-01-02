@@ -1,0 +1,20 @@
+name: CV reader navigation recovery
+on:
+  pull_request:
+    paths: ['docs/cv/**', 'tests/cv-navigation-recovery.test.cjs', 'backend/portfolio-free/test-cv-navigation.py', '.github/workflows/cv-navigation.yml']
+  push:
+    paths: ['docs/cv/**', 'tests/cv-navigation-recovery.test.cjs', 'backend/portfolio-free/test-cv-navigation.py', '.github/workflows/cv-navigation.yml']
+permissions:
+  contents: read
+jobs:
+  navigation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: node --test tests/cv-navigation-recovery.test.cjs
+      - run: pip install --disable-pip-version-check playwright==1.52.0 Pillow==12.0.0
+      - run: google-chrome --version
+      - run: PLAYWRIGHT_CHROMIUM_EXECUTABLE=$(command -v google-chrome) python backend/portfolio-free/test-cv-navigation.py

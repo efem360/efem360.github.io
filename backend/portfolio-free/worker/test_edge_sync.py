@@ -2,6 +2,7 @@
 import unittest,sys,types,base64,time
 # Use the existing worker's API interface without importing live rendering deps.
 sys.modules['worker']=types.SimpleNamespace(API=object)
+sys.modules['httpx']=types.SimpleNamespace(Client=object) # pure synthetic test; no network transport
 from edge_sync import sync,ACTIVE,key,publication_digest
 class Source:
     def __init__(self,rows): self.rows=rows;self.calls=[];self.change=False

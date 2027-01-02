@@ -1,0 +1,26 @@
+name: Protected preview freshness regression
+on:
+  pull_request:
+    paths:
+      - 'backend/portfolio-free/**'
+      - '.github/workflows/portfolio-freshness-tests.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  synthetic:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Test anonymous Worker expiry and freshness receipts
+        working-directory: backend/portfolio-free
+        run: |
+          node edge/test-worker.mjs
+          node edge/test-freshness.mjs
+          node test-api.cjs
+      - name: Test raster publisher without dependencies or network
+        working-directory: backend/portfolio-free/worker
+        run: python3 -m unittest -v test_edge_sync.py
