@@ -106,11 +106,14 @@ html[data-theme=light] .hero-art.theme-spotlight::after{background:radial-gradie
 
 /* Genuine profile destination marks replace numeric prefixes; the existing
    labels already provide the accessible name. No third-party hotlinks. */
-.profile-link .profile-brand{background:#fff;border-color:#aebfd1;box-sizing:border-box;padding:3px}
+.profile-link .profile-brand{background:transparent;border-color:transparent;box-sizing:border-box;padding:3px}
 .profile-link .profile-brand img{width:24px;height:24px;object-fit:contain;display:block}
 .profile-link .profile-brand-linkedin img{width:25px;height:25px}
 .profile-link .profile-brand-biolink img{width:22px;height:22px}
-html[data-theme=light] .profile-link .profile-brand{background:#fff;border-color:#aebfd1}
+html[data-theme=light] .profile-link .profile-brand{background:transparent;border-color:transparent}
+/* GitHub and Bio Link are monochrome marks; their negative (white) version
+   is required on dark backgrounds. Preserve all multicolor artwork unchanged. */
+html:not([data-theme=light]) .profile-brand-github img,html:not([data-theme=light]) .profile-brand-biolink img{filter:brightness(0) invert(1)}
 
 html[data-theme=light] .expertise-card{border-color:var(--line)}
 html[data-theme=light] .evidence li a{background:#f7fafc;border-color:#b9cddd;color:#087b78}
