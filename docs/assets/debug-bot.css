@@ -156,3 +156,8 @@
 @keyframes debugbot-lift{from{top:0;left:0;transform:translate3d(var(--lift-x,0),var(--lift-y,0),0);opacity:.55}to{top:8px;left:50%;transform:translateX(-50%);opacity:1}}
 .debugbot-borrowed.returning{position:fixed;z-index:39;pointer-events:none;animation:none;transition:transform .45s ease-in,opacity .45s ease-in;opacity:.25;transform:none}
 @media(prefers-reduced-motion:reduce){.debugbot-shell.flying,.debugbot-shell.running{transition:none!important}.debugbot-borrowed{display:none!important}}
+
+/* Only inert decorative sources already excluded from accessibility may be borrowed.
+   Visibility reserves the exact place and does not reflow or move the original node. */
+.debugbot-source-hidden{visibility:hidden!important;pointer-events:none!important}
+@media(prefers-reduced-motion:reduce){.debugbot-source-hidden{visibility:visible!important}}
