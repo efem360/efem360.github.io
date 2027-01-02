@@ -161,3 +161,13 @@
    Visibility reserves the exact place and does not reflow or move the original node. */
 .debugbot-source-hidden{visibility:hidden!important;pointer-events:none!important}
 @media(prefers-reduced-motion:reduce){.debugbot-source-hidden{visibility:visible!important}}
+
+/* Compact, organic, three-line autonomous speech (the click panel is unchanged). */
+.debugbot-bubble{box-sizing:border-box;display:flex;flex-direction:column;align-items:flex-start;gap:3px;max-width:min(165px,calc(100vw - 24px));width:max-content;min-width:0;padding:8px 10px;border-radius:22px 20px 22px 19px;border:1px solid #c9a56f;background:#fff1d9;box-shadow:0 3px 12px #0003;font-size:11px;line-height:1.32;overflow-wrap:anywhere;text-align:start}
+.debugbot-bubble .debugbot-fact-lead{font-size:10.5px;font-weight:650;color:#654323}
+.debugbot-bubble .debugbot-fact-project{font-size:10px;font-weight:750;color:#8b3d2f;unicode-bidi:isolate}
+.debugbot-bubble[data-project="gmh"] .debugbot-fact-project{color:#276044}.debugbot-bubble[data-project="ytmh"] .debugbot-fact-project{color:#aa2039}.debugbot-bubble[data-project="scripts"] .debugbot-fact-project{color:#78502d}.debugbot-bubble[data-project="speech"] .debugbot-fact-project{color:#1d5a75}.debugbot-bubble[data-project="instagram"] .debugbot-fact-project{color:#a13e74}
+.debugbot-bubble .debugbot-fact-text{font-size:11px;color:#3c2b1c;line-height:1.35}
+.debugbot-bubble::after{width:8px;height:8px;border-radius:1px 0 3px 2px;background:#fff1d9;transform:rotate(38deg)}
+.debugbot-bubble[data-side="left"]::after{right:-4px;top:var(--pointer-y);border-color:#c9a56f}.debugbot-bubble[data-side="right"]::after{left:-4px;top:var(--pointer-y);border-color:#c9a56f}.debugbot-bubble[data-side="above"]::after{bottom:-4px;left:var(--pointer-x);border-color:#c9a56f}
+@media(max-width:760px){.debugbot-bubble{max-width:min(150px,calc(100vw - 24px));padding:7px 9px;font-size:10.5px}.debugbot-bubble .debugbot-fact-lead,.debugbot-bubble .debugbot-fact-project{font-size:10px}.debugbot-bubble .debugbot-fact-text{font-size:10.5px}}
