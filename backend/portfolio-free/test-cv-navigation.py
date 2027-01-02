@@ -52,27 +52,27 @@ def test_native(browser,lang):
  # A true browser fullscreen request, not a mock. Headless Escape is not
  # guaranteed to generate browser chrome events, so verify physical exit too.
  pg.locator('#full').click()
- pg.wait_for_function('!!document.fullscreenElement',timeout=5000)
- pg.locator('#hide-toolbar').click();pg.wait_for_function("document.querySelector('.controls').inert")
+ pg.wait_for_function('() => (!!document.fullscreenElement)',timeout=5000)
+ pg.locator('#hide-toolbar').click();pg.wait_for_function("() => (document.querySelector('.controls').inert)")
  for i in range(2):
   pg.locator('#turn-right').click();pg.wait_for_timeout(800)
  pg.locator('#turn-left').click();pg.wait_for_timeout(800)
- pg.locator('#show-toolbar').click();pg.wait_for_function("!document.querySelector('.controls').inert")
- pg.locator('#full').click();pg.wait_for_function('!document.fullscreenElement')
- pg.locator('#full').click();pg.wait_for_function('!!document.fullscreenElement')
+ pg.locator('#show-toolbar').click();pg.wait_for_function("() => (!document.querySelector('.controls').inert)")
+ pg.locator('#full').click();pg.wait_for_function('() => (!document.fullscreenElement)')
+ pg.locator('#full').click();pg.wait_for_function('() => (!!document.fullscreenElement)')
  pg.keyboard.press('Escape')
  if pg.evaluate('!!document.fullscreenElement'):
-  pg.locator('#full').click();pg.wait_for_function('!document.fullscreenElement')
+  pg.locator('#full').click();pg.wait_for_function('() => (!document.fullscreenElement)')
   print(lang,'Escape sent; headless did not expose browser chrome exit, toolbar exit verified',flush=True)
  else: print(lang,'Escape exited fullscreen',flush=True)
  pg.locator('#jump').select_option('page-1');pg.wait_for_timeout(850);assert pg.locator('#jump').input_value()=='page-1'
  pg.evaluate('window.__cvFreeze.armed=true')
  pg.locator('#next').click()
  pg.locator('#hide-toolbar').click()
- pg.wait_for_function('window.__cvFreeze.rebuilt===1',timeout=5000)
- pg.wait_for_function("document.querySelector('.controls').inert",timeout=5000)
+ pg.wait_for_function('() => (window.__cvFreeze.rebuilt===1)',timeout=5000)
+ pg.wait_for_function("() => (document.querySelector('.controls').inert)",timeout=5000)
  assert pg.locator('#jump').input_value()=='page-1'
- pg.locator('#show-toolbar').click();pg.wait_for_function("!document.querySelector('.controls').inert")
+ pg.locator('#show-toolbar').click();pg.wait_for_function("() => (!document.querySelector('.controls').inert)")
  pg.locator('#next').click();pg.wait_for_timeout(1000);assert pg.locator('#jump').input_value()!='page-1'
  pg.locator('#qr').click();assert pg.locator('#qr-img').evaluate('i=>i.src.startsWith("data:image/")')
  pg.locator('#qr').click()
