@@ -17,8 +17,8 @@ function selectors(rows,current,target){target.replaceChildren();const people=ne
  const labelFor=l=>flags[l]?.label||l.toUpperCase();
  const addFlag=(el,l,withText=false)=>{const flag=flags[l];if(flag){const img=document.createElement("img");img.src="/assets/flags/"+flag.file;img.alt="";img.width=21;img.height=15;el.append(img)}if(withText||!flag){const text=document.createElement("span");text.textContent=labelFor(l);el.append(text)}};
  const menu=document.createElement("details"),summary=document.createElement("summary"),choices=document.createElement("div");menu.className="cv-language-menu";summary.className="cv-language cv-language-toggle";summary.setAttribute("aria-label",messages.language+": "+labelFor(currentLang));summary.title=labelFor(currentLang);addFlag(summary,currentLang);const arrow=document.createElement("span");arrow.className="cv-language-chevron";arrow.setAttribute("aria-hidden","true");summary.append(arrow);choices.className="cv-language-options";
- for(const row of same){const a=document.createElement("a");a.className="cv-language-option";a.href=routeFor(person,row.language,!generic);a.setAttribute("aria-label",labelFor(row.language));if(row.language===currentLang)a.setAttribute("aria-current","page");addFlag(a,row.language,true);choices.append(a)}
- const place=()=>{if(!menu.open)return;const r=summary.getBoundingClientRect(),w=choices.offsetWidth||145;choices.style.left=Math.max(6,Math.min(innerWidth-w-6,r.left))+"px";choices.style.bottom=Math.max(6,innerHeight-r.top+7)+"px"};
+ for(const row of same){const a=document.createElement("a");a.className="cv-language-option";a.href=routeFor(person,row.language,!generic);a.dataset.cvRoute=a.getAttribute("href");a.setAttribute("aria-label",labelFor(row.language));if(row.language===currentLang)a.setAttribute("aria-current","page");addFlag(a,row.language,true);choices.append(a)}
+ const place=()=>{if(!menu.open)return;const page=Number(document.querySelector("#jump")?.value?.split("-")[1])||1;for(const a of choices.querySelectorAll("a[data-cv-route]"))a.href=a.dataset.cvRoute+"#page="+page;const r=summary.getBoundingClientRect(),w=choices.offsetWidth||145;choices.style.left=Math.max(6,Math.min(innerWidth-w-6,r.left))+"px";choices.style.bottom=Math.max(6,innerHeight-r.top+7)+"px"};
  menu.addEventListener("toggle",place);window.addEventListener("resize",()=>{menu.open=false});document.addEventListener("pointerdown",e=>{if(!menu.contains(e.target))menu.open=false});menu.addEventListener("keydown",e=>{if(e.key==="Escape"){menu.open=false;summary.focus()}});menu.append(summary,choices);target.append(menu);
 }
 (async()=>{
@@ -50,7 +50,7 @@ function selectors(rows,current,target){target.replaceChildren();const people=ne
   // Decode the opening view; later flips use the already fetched full raster set.
   const first=book.children[wanted].querySelector("img");if(first.decode)await first.decode();
   $("source-state").hidden=true;document.querySelector(".reader").hidden=false;
-  await script("reader.js?v=toolbar1");
+  await script("reader.js?v=ui3");
  }catch(err){provider?.close();showState(messages.fail);console.warn("CV source unavailable",err?.name||"Error",Number(err?.status)||0,err?.reason||"");}
 })();
 
