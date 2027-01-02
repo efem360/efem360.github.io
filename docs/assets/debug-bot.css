@@ -147,3 +147,12 @@
 .debugbot-toggle,.debugbot-dock{cursor:pointer}
 .debugbot-shell.holding .debugbot-toggle,.debugbot-dock.holding{cursor:grab}
 .debugbot-shell.dragging .debugbot-toggle,.debugbot-dock.dragging{cursor:grabbing}
+
+/* Intentional catch-up is the only flying state; walking keeps its ground line. */
+.debugbot-shell.flying:not(.no-travel){transition:transform var(--flight-duration,650ms) cubic-bezier(.2,.65,.45,1)}
+.debugbot-shell.flying .debugbot-toggle{pointer-events:none}
+.debugbot-shell.running .debugbot-sprite{animation-duration:.17s}
+.debugbot-borrowed{position:absolute;top:8px;left:50%;z-index:1;pointer-events:auto;cursor:pointer;display:block;box-sizing:border-box;max-width:calc(var(--bot-size,76px) - 12px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:3px 6px;border-radius:6px;border:1px solid #9de9d3;background:#173d44;color:#c9ffea;font:600 9px/1.2 system-ui,sans-serif;box-shadow:0 2px 8px #0005;transform:translateX(-50%);animation:debugbot-lift .42s ease-out both}
+@keyframes debugbot-lift{from{top:0;left:0;transform:translate3d(var(--lift-x,0),var(--lift-y,0),0);opacity:.55}to{top:8px;left:50%;transform:translateX(-50%);opacity:1}}
+.debugbot-borrowed.returning{position:fixed;z-index:39;pointer-events:none;animation:none;transition:transform .45s ease-in,opacity .45s ease-in;opacity:.25;transform:none}
+@media(prefers-reduced-motion:reduce){.debugbot-shell.flying,.debugbot-shell.running{transition:none!important}.debugbot-borrowed{display:none!important}}
