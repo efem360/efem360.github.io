@@ -1,0 +1,17 @@
+import assert from 'node:assert/strict';
+import {serve} from './worker.mjs';
+const id='a'.repeat(32),doc='b'.repeat(32),rev='c'.repeat(32),now=Date.now(),manifest={pages:7,width:1555,height:2200},raster=btoa('RIFF1234WEBPfixture'),pages=Array.from({length:7},(_,i)=>({n:i+1,mime:'image/webp',data:raster}));
+const active={schemaVersion:1,createdAt:now,expiresAt:now+900000,records:[{id,revision:rev,kind:'cv',title:'Test CV',displayName:'Test',personId:'kemal',language:'tr',manifest,bundled:true},{id:doc,revision:rev,kind:'document',title:'Test document',category:'certificate',institution:'Fixture institution',icon:{code:'1',src:'/assets/badges/institutions/1.webp'},manifest:{...manifest,pages:1},bundled:false}]};
+let reads=0;const storage=new Map([['edge:active:v1',JSON.stringify(active)],['edge:r:'+id+':'+rev+':bundle',JSON.stringify(pages)],['edge:r:'+doc+':'+rev+':p1',JSON.stringify(raster)],['health:synthetic','{"ok":true}']]);
+const env={PORTFOLIO_KV:{get:async(k,opt)=>{reads++;const s=storage.get(k);if(!s)return null;if(opt?.type==='json')return JSON.parse(s);if(opt?.type==='stream')return new Response(s).body;return s}}};
+const get=async(q,method='GET')=>serve(new Request('https://worker.example/api?'+q,{method}),env,now);
+let res=await get('op=open&personId=kemal&lang=tr&cache=1');assert.equal(res.status,200);const opened=await res.json();assert.equal(opened.pages.length,7);assert.equal(reads,2);assert.equal(opened.revision,rev);assert.equal(opened.catalog.certificates.length,0);
+reads=0;res=await get('op=open&personId=kemal&lang=tr&cache=1&known='+rev);assert.equal((await res.json()).mode,'cached');assert.equal(reads,1);
+reads=0;res=await get('op=preview&id='+doc);assert.equal((await res.json()).data,raster);assert.equal(reads,2);
+res=await get('op=catalog&documentCategories=1');assert.equal((await res.json()).certificates[0].institution,'Fixture institution');
+res=await get('op=institutions');assert.equal((await res.json()).institutions.length,1);
+assert.equal((await get('op=page&id='+doc+'&n=2')).status,404);
+assert.equal((await get('op=source&id='+id)).status,404);assert.equal((await get('op=page&id='+id,'POST')).status,405);
+storage.set('edge:active:v1',JSON.stringify({...active,records:active.records.filter(x=>x.id!==doc)}));assert.equal((await get('op=preview&id='+doc)).status,404);
+storage.set('edge:active:v1',JSON.stringify({...active,expiresAt:now-1}));assert.equal((await get('op=open&personId=kemal&lang=tr')).status,503);
+console.log('PASS: cold CV/preview two reads; warm revision one; catalogue/logo groups; expired/revoked/invalid/source/write denied.');

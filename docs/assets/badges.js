@@ -69,7 +69,7 @@ const fixedBadges=[["google","nvidia","Google Cloud & NVIDIA community member"],
 const demoNames={en:"Sample document",am:"የሰነድ ምሳሌ",ar:"مستند تجريبي",az:"Nümunə sənəd",bg:"Примерен документ",bn:"নমুনা নথি",cs:"Ukázkový dokument",da:"Eksempeldokument",de:"Beispieldokument",el:"Δείγμα εγγράφου",es:"Documento de ejemplo",et:"Näidisdokument",fa:"سند نمونه",fi:"Esimerkkiasiakirja",fil:"Halimbawang dokumento",fr:"Document d'exemple",gu:"નમૂના દસ્તાવેજ",he:"מסמך לדוגמה",hi:"नमूना दस्तावेज़",hr:"Primjer dokumenta",hu:"Mintadokumentum",hy:"Փաստաթղթի նմուշ",id:"Dokumen contoh",it:"Documento di esempio",ja:"書類サンプル",ka:"საცდელი დოკუმენტი",kk:"Үлгі құжат",km:"ឯកសារគំរូ",ko:"예시 문서",lo:"ເອກະສານຕົວຢ່າງ",lt:"Pavyzdinis dokumentas",lv:"Dokumenta paraugs",mn:"Жишээ баримт бичиг",mr:"नमुना दस्तऐवज",ms:"Dokumen contoh",my:"နမူနာ စာရွက်စာတမ်း",nb:"Eksempeldokument",ne:"नमुना कागजात",nl:"Voorbeelddocument",pa:"ਨਮੂਨਾ ਦਸਤਾਵੇਜ਼",pl:"Przykładowy dokument","pt-br":"Documento de exemplo",ro:"Document demonstrativ",ru:"Пример документа",si:"ආදර්ශ ලේඛනය",sk:"Ukážkový dokument",sl:"Vzorčni dokument",sq:"Dokument shembull",sr:"Пример документа",sv:"Exempeldokument",sw:"Nyaraka ya mfano",ta:"மாதிரி ஆவணம்",te:"నమూనా పత్రం",th:"เอกสารตัวอย่าง",tr:"Örnek belge",uk:"Зразок документа",ur:"نمونہ دستاویز",uz:"Namuna hujjat",vi:"Tài liệu mẫu",zh:"示例文档"};
 const demoName=(demoNames[lang]||demoNames[location.pathname.split("/")[1]]||demoNames.en)+" · DEMO";
 const demo={title:demoName,preview:"/assets/badges/demo-preview.webp"};
-let documents=[],docError=false,docStamp="",docLoading=false,docLoaded=false;
+let documents=[],institutionHints=[],docError=false,docStamp="",docLoading=false,docLoaded=false;
 const sourceBadges={google:null,github:null};let badgeLoading=false;
 function badgeMark(record){
  if(record.platform==="github"){
@@ -100,17 +100,25 @@ function githubDateLabel(record,language){
 const fixedRecords=fixedBadges.map((b,i)=>({platform:b[0],id:b[1],title:b[2],description:b[0]==="github"?githubDateLabel({platform:b[0],id:b[1],title:b[2]},lang):desc[i],image:"/assets/badges/"+b[1]+".png"}));
 const previewErrors={en:"Preview unavailable.",tr:"Önizleme alınamadı.",am:"ቅድመ እይታ አይገኝም።",ar:"المعاينة غير متاحة.",az:"Önizləmə əlçatan deyil.",bg:"Прегледът не е наличен.",bn:"প্রিভিউ উপলব্ধ নয়।",cs:"Náhled není dostupný.",da:"Forhåndsvisning utilgængelig.",de:"Vorschau nicht verfügbar.",el:"Η προεπισκόπηση δεν είναι διαθέσιμη.",es:"Vista previa no disponible.",et:"Eelvaade pole saadaval.",fa:"پیش‌نمایش در دسترس نیست.",fi:"Esikatselu ei ole saatavilla.",fil:"Hindi available ang preview.",fr:"Aperçu indisponible.",gu:"પૂર્વાવલોકન ઉપલબ્ધ નથી.",he:"התצוגה המקדימה אינה זמינה.",hi:"पूर्वावलोकन उपलब्ध नहीं है।",hr:"Pretpregled nije dostupan.",hu:"Az előnézet nem érhető el.",hy:"Նախադիտումը հասանելի չէ։",id:"Pratinjau tidak tersedia.",it:"Anteprima non disponibile.",ja:"プレビューを表示できません。",ka:"წინასწარი ნახვა მიუწვდომელია.",kk:"Алдын ала қарау қолжетімсіз.",km:"មិនអាចមើលជាមុនបានទេ។",ko:"미리 보기를 사용할 수 없습니다.",lo:"ບໍ່ສາມາດເບິ່ງກ່ອນໄດ້.",lt:"Peržiūra nepasiekiama.",lv:"Priekšskatījums nav pieejams.",mn:"Урьдчилан харах боломжгүй.",mr:"पूर्वावलोकन उपलब्ध नाही.",ms:"Pratonton tidak tersedia.",my:"အစမ်းကြည့်ရှုမှု မရနိုင်ပါ။",nb:"Forhåndsvisning er utilgjengelig.",ne:"पूर्वावलोकन उपलब्ध छैन।",nl:"Voorbeeld niet beschikbaar.",pa:"ਪੂਰਵਦਰਸ਼ਨ ਉਪਲਬਧ ਨਹੀਂ ਹੈ।",pl:"Podgląd niedostępny.","pt-br":"Prévia indisponível.",ro:"Previzualizarea nu este disponibilă.",ru:"Предпросмотр недоступен.",si:"පෙරදසුන ලබා ගත නොහැක.",sk:"Náhľad nie je dostupný.",sl:"Predogled ni na voljo.",sq:"Pamja paraprake nuk është e disponueshme.",sr:"Преглед није доступан.",sv:"Förhandsvisning saknas.",sw:"Hakuna hakikisho.",ta:"முன்னோட்டம் கிடைக்கவில்லை.",te:"ప్రివ్యూ అందుబాటులో లేదు.",th:"ไม่สามารถแสดงตัวอย่างได้",uk:"Попередній перегляд недоступний.",ur:"پیش منظر دستیاب نہیں۔",uz:"Oldindan ko‘rish mavjud emas.",vi:"Không có bản xem trước.",zh:"暂时无法预览。"};
 const previewError=previewErrors[lang]||previewErrors[location.pathname.split("/")[1]]||previewErrors.en;
-async function configAndClient(){
- const r=await fetch("/cv/sources.json",{cache:"no-store",credentials:"omit"});
+let configPending;
+function configAndClient(){
+ if(!configPending)configPending=(async()=>{const r=await fetch("/cv/sources.json",{cache:"no-store",credentials:"omit"});
  if(!r.ok)throw Error("Config unavailable");
- return {config:await r.json(),client:await import("/cv/catalog-client.mjs?v=doccategories1")};
+ return {config:await r.json(),client:await import("/cv/catalog-client.mjs?v=previewperf1")};})().finally(()=>{configPending=null});
+ return configPending;
+}
+const includesDocuments=()=>active==="all"||active==="documents";
+async function refreshInstitutionHints(){
+ try{const {config,client}=await configAndClient();const hints=await client.loadInstitutionSummary(config);
+  if(!docLoaded&&!docError&&includesDocuments()){institutionHints=hints;render()}
+ }catch{/* old deployment or unavailable summary: full verified catalogue still works */}
 }
 async function refreshDocuments(){
- if(active!=="documents"||docLoading)return;docLoading=true;if(!docLoaded||docError){docError=false;render()}
+ if(!includesDocuments()||docLoading)return;docLoading=true;if(!docLoaded||docError){docError=false;render()}
  try{const {config,client}=await configAndClient(),cat=await client.loadCatalog(config,{documentCategories:true});
   const next=cat.certificates.map(d=>({...d,base:cat.base,remote:true}));
-  const stamp=JSON.stringify(next);const first=!docLoaded;docLoaded=true;docError=false;if(first||stamp!==docStamp){docStamp=stamp;documents=next;if(active==="documents")render()}
- }catch{docError=true;docLoaded=false;documents=[];docStamp="error";if(active==="documents")render()}finally{docLoading=false}
+  const stamp=JSON.stringify(next);const first=!docLoaded;docLoaded=true;docError=false;if(first||stamp!==docStamp){docStamp=stamp;documents=next;if(includesDocuments())render()}
+ }catch{docError=true;docLoaded=false;documents=[];docStamp="error";if(includesDocuments())render()}finally{docLoading=false}
 }
 function safeBadge(record,platform){
  if(!record||record.platform!==platform||typeof record.id!=="string"||typeof record.title!=="string"||record.title.length>160)return null;
@@ -129,7 +137,7 @@ async function refreshBadges(){
  }catch{/* preserve the last verified display on temporary upstream failure */}finally{badgeLoading=false}
 }
 async function previewBlob(record,n=1){
- const {loadPage}=await import("/cv/catalog-client.mjs?v=doccategories1");
+ const {loadPage}=await import("/cv/catalog-client.mjs?v=previewperf1");
  return loadPage(record.base,record.id,n);
 }
 const make=(tag,cls,txt)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(txt)e.textContent=txt;return e};
@@ -201,9 +209,9 @@ function open(button,record,sticky=false){
     im.onerror=()=>{if(opened===token&&current===seq)fail()};im.src=token.objectURL;
    }catch{if(opened===token&&current===seq)fail()}
   };
-  // Fetch the validated manifest and first protected WebP simultaneously.
-  // This is faster for previews than collecting a whole multi-page bundle.
-  import("/cv/catalog-client.mjs?v=doccategories1").then(client=>Promise.all([client.loadManifest(record.base,record.id),client.loadPage(record.base,record.id,1)])).then(([m,first])=>{
+  // Fetch the validated manifest and only the first protected WebP together.
+  // Older deployments fall back to parallel manifest/page requests.
+  import("/cv/catalog-client.mjs?v=previewperf1").then(client=>client.loadDocumentPreview(record.base,record.id)).then(({manifest:m,page:first})=>{
    if(opened!==token)return;total=m.pages;
    if(total>1){
     const nav=make("div","verified-badge-popover-description");const prev=make("button","","‹"),next=make("button","","›"),status=make("span","","1 / "+total);
@@ -282,24 +290,32 @@ function toggleOrbit(button,record){
  center.onclick=()=>advanceOrbit(state);
  paintOrbit(state,0);positionOrbit();if(orbitOpen===state)center.focus({preventScroll:true});
 }
-function render(){dismissOrbit();close();row.replaceChildren();for(const platform of ["google","github"]){if(active!=="all"&&active!==platform)continue;const records=sourceBadges[platform]??fixedRecords.filter(b=>b.platform===platform);for(const record of records)row.append(activate(record))}
-if(active==="documents")for(const group of groupDocuments(documents)){
+function render(){dismissOrbit();close();row.replaceChildren();
+if(includesDocuments())for(const group of groupDocuments(documents)){
  const doc=group.docs[0],record=documentRecord(doc);
  if(group.code){record.groupDocs=group.docs;if(group.docs.length>1){record.title=doc.institution;record.institutionName="";}}
  row.append(activate(record));
-}if(active==="documents"&&!documents.length){
+}if(includesDocuments()&&!documents.length){
  if(!docLoaded&&!docError){
+  // Logos are explicitly published branding hints only, not clickable
+  // document records until the full current protected catalogue is verified.
+  for(const hint of institutionHints){
+   const b=make("button","verified-badge documents institution-logo");b.disabled=true;b.type="button";
+   b.setAttribute("aria-label",hint.institution+" · "+(lang==="tr"?"Belgeler yükleniyor":"Loading documents"));
+   const i=make("img");i.src=hint.icon.src;i.alt="";i.width=40;i.height=40;b.append(i);row.append(b);
+  }
   const dots=make("div","verified-doc-list-loading");dots.setAttribute("role","status");dots.setAttribute("aria-label",lang==="tr"?"Belgeler yükleniyor…":lang==="en"?"Loading documents…":locale[2]+"…");
   for(let i=0;i<3;i++){const dot=make("span");dot.setAttribute("aria-hidden","true");dots.append(dot)}row.append(dots);
- }else row.append(make("p","verified-badges-empty",docError?previewError:locale[3]));
-}for(const b of controls.children)b.setAttribute("aria-pressed",String(b.dataset.filter===active));select.value=active;mobileFilter.dataset.filter=active;mobileIcon.hidden=!brand[active];if(brand[active])mobileIcon.src=brand[active];}
-for(const [key,label] of filters){const b=make("button","verified-badges-tab "+key);b.type="button";b.dataset.filter=key;if(brand[key]){const i=make("img","verified-filter-icon");i.src=brand[key];i.alt="";i.width=13;i.height=13;b.append(i)}b.append(make("span","",label));b.onclick=()=>{active=key;render();if(active==="documents")refreshDocuments();else refreshBadges()};controls.append(b);const o=make("option","",label);o.value=key;select.append(o)}select.onchange=()=>{active=select.value;render();if(active==="documents")refreshDocuments();else refreshBadges()};
+ }else if(active==="documents")row.append(make("p","verified-badges-empty",docError?previewError:locale[3]));
+}for(const platform of ["google","github"]){if(active!=="all"&&active!==platform)continue;const records=sourceBadges[platform]??fixedRecords.filter(b=>b.platform===platform);for(const record of records)row.append(activate(record))}
+for(const b of controls.children)b.setAttribute("aria-pressed",String(b.dataset.filter===active));select.value=active;mobileFilter.dataset.filter=active;mobileIcon.hidden=!brand[active];if(brand[active])mobileIcon.src=brand[active];}
+for(const [key,label] of filters){const b=make("button","verified-badges-tab "+key);b.type="button";b.dataset.filter=key;if(brand[key]){const i=make("img","verified-filter-icon");i.src=brand[key];i.alt="";i.width=13;i.height=13;b.append(i)}b.append(make("span","",label));b.onclick=()=>{active=key;render();if(includesDocuments()&&!docLoaded)refreshDocuments();if(active!=="documents")refreshBadges()};controls.append(b);const o=make("option","",label);o.value=key;select.append(o)}select.onchange=()=>{active=select.value;render();if(includesDocuments()&&!docLoaded)refreshDocuments();if(active!=="documents")refreshBadges()};
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&(opened||orbitOpen)){e.preventDefault();if(opened)close();else dismissOrbit(true)}});
 document.addEventListener("pointerdown",e=>{
  if(orbitOpen&&!orbitOpen.el.contains(e.target)&&!orbitOpen.button.contains(e.target)&&!opened?.el.contains(e.target))dismissOrbit();
  if(opened&&!opened.el.contains(e.target)&&!opened.button.contains(e.target))close();
 });window.addEventListener("resize",()=>{dismissOrbit();close()});
 window.addEventListener("scroll",()=>{if(orbitOpen)positionOrbit();if(opened)position()},{passive:true,capture:true});row.addEventListener("scroll",()=>{if(orbitOpen)positionOrbit();if(opened)position()},{passive:true});
-host.append(panel);render();refreshBadges();document.addEventListener("visibilitychange",()=>{if(!document.hidden){if(active==="documents")refreshDocuments();else refreshBadges()}});css.addEventListener("load",()=>{panel.hidden=false},{once:true});css.addEventListener("error",()=>{panel.hidden=false},{once:true});
+host.append(panel);render();refreshBadges();refreshInstitutionHints();refreshDocuments();document.addEventListener("visibilitychange",()=>{if(!document.hidden){if(includesDocuments())refreshDocuments();if(active!=="documents")refreshBadges()}});css.addEventListener("load",()=>{panel.hidden=false},{once:true});css.addEventListener("error",()=>{panel.hidden=false},{once:true});
 })();
 

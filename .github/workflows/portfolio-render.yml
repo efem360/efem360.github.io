@@ -1,6 +1,14 @@
 name: Render protected portfolio previews
 on:
   workflow_dispatch:
+    inputs:
+      edge_sync:
+        description: "Synchronize approved raster derivatives once"
+        required: false
+        default: false
+        type: boolean
+  schedule:
+    - cron: "*/15 * * * *"
 permissions:
   contents: read
 concurrency:
@@ -9,7 +17,7 @@ concurrency:
 jobs:
   render:
     # Never use a paid/private or nonmain runner, or run from a fork.
-    if: github.repository == 'efem360/efem360.github.io' && github.ref == 'refs/heads/main' && github.event.repository.visibility == 'public' && github.event.repository.private == false && github.actor == 'efem360'
+    if: github.repository == 'efem360/efem360.github.io' && github.ref == 'refs/heads/main' && github.event.repository.visibility == 'public' && github.event.repository.private == false && ((github.event_name == 'workflow_dispatch' && github.actor == 'efem360') || (github.event_name == 'schedule' && vars.PORTFOLIO_EDGE_ENABLED == 'true'))
     runs-on: ubuntu-latest
     timeout-minutes: 10
     environment: portfolio-render
@@ -31,5 +39,20 @@ jobs:
             echo "Protected worker completed."
           else
             echo "Protected worker unavailable. No document data logged."
+            exit 1
+          fi
+      - name: Synchronize only validated public raster derivatives to the isolated edge
+        if: vars.PORTFOLIO_EDGE_ENABLED == 'true' || (github.event_name == 'workflow_dispatch' && github.actor == 'efem360' && inputs.edge_sync == true)
+        env:
+          PORTFOLIO_SCRIPT_URL: ${{ secrets.PORTFOLIO_SCRIPT_URL }}
+          PORTFOLIO_WORKER_SECRET: ${{ secrets.PORTFOLIO_WORKER_SECRET }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.PORTFOLIO_CF_ACCOUNT_ID }}
+          CLOUDFLARE_KV_NAMESPACE_ID: ${{ vars.PORTFOLIO_CF_KV_NAMESPACE_ID }}
+          CLOUDFLARE_KV_API_TOKEN: ${{ secrets.PORTFOLIO_EDGE_KV_TOKEN }}
+        run: |
+          if python edge_sync.py >/dev/null 2>&1; then
+            echo "Edge raster synchronization completed."
+          else
+            echo "Edge synchronization unavailable; protected origin remains available."
             exit 1
           fi

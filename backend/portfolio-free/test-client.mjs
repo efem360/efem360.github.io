@@ -97,3 +97,54 @@ assert.equal(safeInstitutionIcon({code:'1',src:'https://drive.google.com/private
 assert.equal(safeInstitutionIcon({code:'1',src:'data:image/svg+xml;base64,AAAA'}),null);
 assert.deepEqual(safeInstitutionIcon({code:'other-2'}),{code:'other-2'});
 console.log('PASS: named institutional icon paths, safe logo content, generic choices');
+
+{
+ const {loadDocumentPreview}=await import('../../docs/cv/catalog-client.mjs');
+ const exact={...image,manifest:{pages:3,width:1000,height:1400}};
+ let calls=[];globalThis.fetch=async url=>{calls.push(new URL(url).searchParams.get('op'));return response(exact)};
+ assert.equal((await loadDocumentPreview(endpoint,id)).manifest.pages,3);assert.deepEqual(calls,['preview']);
+ calls=[];globalThis.fetch=async url=>{const op=new URL(url).searchParams.get('op');calls.push(op);return response(op==='preview'?{ok:false}:op==='manifest'?manifest:image)};
+ assert.equal((await loadDocumentPreview(endpoint,id)).page.type,'image/webp');assert.deepEqual(calls,['preview','manifest','page']);
+ calls=[];globalThis.fetch=async url=>{calls.push(new URL(url).searchParams.get('op'));return response({...exact,fileId:'private'})};
+ await assert.rejects(()=>loadDocumentPreview(endpoint,id));assert.deepEqual(calls,['preview']);
+ globalThis.fetch=async()=>response({...exact,data:btoa('%PDF-1.7')});
+ await assert.rejects(()=>loadDocumentPreview(endpoint,id));
+}
+console.log('PASS: combined preview request, compatible fallback, strict schema and raster validation');
+
+// Model browser cache storage; the network still validates the current revision.
+{
+ const map=new Map();globalThis.location={origin:'https://efem360.github.io'};
+ globalThis.caches={open:async()=>({
+  match:async k=>map.get(k)?.clone(),delete:async k=>map.delete(typeof k==='string'?k:k.url),
+  put:async(k,v)=>map.set(k,v.clone()),keys:async()=>[...map.keys()].map(url=>({url}))
+ })};
+ const revision='b'.repeat(32),row={kind:'cv',id,personId:'kemal',language:'tr',displayName:'Test',title:'Test'},catalog={schemaVersion:3,cvs:[row],certificates:[]},geometry={pages:1,width:1000,height:1400},pages=[{n:1,mime:image.mime,data:image.data}];let transmitted=0,calls=0,revoked=false;
+ globalThis.fetch=async url=>{const q=new URL(url).searchParams;calls++;if(revoked)return response({ok:false});assert.equal(q.get('cache'),'1');if(q.get('known')===revision)return response({ok:true,mode:'cached',catalog,id,revision,manifest:geometry});transmitted++;return response({ok:true,mode:'bundle',catalog,id,revision,manifest:geometry,pages})};
+ const cfg={...conf,documentOpenEnabled:true};
+ assert.equal((await loadOpenDocument(cfg,'kemal','tr')).packed.blobs.length,1);
+ assert.equal((await loadOpenDocument(cfg,'kemal','tr')).packed.blobs.length,1);assert.equal(transmitted,1);assert.equal(calls,2);
+ revoked=true;assert.equal(await loadOpenDocument(cfg,'kemal','tr'),null);assert.equal(map.size,0);revoked=false;
+ const {loadDocumentPreview}=await import('../../docs/cv/catalog-client.mjs');transmitted=0;
+ globalThis.fetch=async url=>{const q=new URL(url).searchParams;assert.equal(q.get('cache'),'1');if(q.get('known')===revision)return response({ok:true,mode:'cached',revision,manifest:geometry});transmitted++;return response({...image,revision,manifest:geometry})};
+ assert.equal((await loadDocumentPreview(endpoint,id)).page.type,'image/webp');assert.equal((await loadDocumentPreview(endpoint,id)).page.type,'image/webp');assert.equal(transmitted,1);
+ delete globalThis.caches;delete globalThis.location;
+}
+console.log("PASS: real revision check on every reopen, browser cache skips raster retransmission, revocation clears cached CV, cached preview");
+{
+ const {loadInstitutionSummary}=await import('../../docs/cv/catalog-client.mjs');
+ const safe={ok:true,schemaVersion:1,institutions:[{institution:'Fixture institution',icon:{code:'1',src:'/assets/badges/institutions/1.webp'}}]};
+ globalThis.fetch=async url=>{assert.equal(new URL(url).searchParams.get('op'),'institutions');return response(safe)};
+ assert.equal((await loadInstitutionSummary(conf)).length,1);
+ globalThis.fetch=async()=>response({...safe,institutions:[{...safe.institutions[0],fileId:'private'}]});
+ await assert.rejects(()=>loadInstitutionSummary(conf));
+}
+console.log('PASS: public logo hint strict metadata schema; no private source fields');
+{
+ const edge='https://efem360-portfolio-preview.kemalkalender18.workers.dev/api',cfg={...conf,edgeEnabled:true,edgeEndpoint:edge};
+ let calls=[];
+ globalThis.fetch=async url=>{calls.push(new URL(url).origin);if(url.startsWith(edge))return response({ok:false});return response({ok:true,schemaVersion:3,cvs:[],certificates:[]})};
+ assert.equal((await loadCatalog(cfg)).base,endpoint);assert.equal(calls.length,2);
+ assert.equal(apiBase({...cfg,edgeEndpoint:'https://evil.example/api'}),endpoint);
+}
+console.log('PASS: opt-in exact edge host only; unavailable edge falls back to protected source');

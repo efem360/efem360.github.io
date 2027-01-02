@@ -1,4 +1,4 @@
-import {apiBase,loadManifest,loadPage,loadBundle} from './catalog-client.mjs?v=open8';
+import {apiBase,loadManifest,loadPage,loadBundle} from './catalog-client.mjs?v=perf2';
 
 // Blobs are held in this page's memory only. Keep the full document available
 // for navigation, but bound parallelism and compressed memory on mobile.
