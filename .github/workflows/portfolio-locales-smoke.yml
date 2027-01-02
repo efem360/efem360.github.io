@@ -1,0 +1,24 @@
+name: Portfolio all 60 locale native smoke
+on:
+  pull_request:
+    paths: ['docs/**/index.html', 'docs/assets/theme.js', 'docs/assets/theme.css', 'docs/assets/profile-brands/**', 'docs/assets/badges.js', 'docs/assets/badges.css', 'tests/theme-all-locales.test.cjs', '.github/workflows/portfolio-locales-smoke.yml']
+permissions:
+  contents: read
+jobs:
+  locale-smoke:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: 22
+      - name: Full 60 locale desktop and mobile smoke, offline fixtures
+        run: |
+          npm install --prefix "$RUNNER_TEMP/portfolio-locales" --ignore-scripts --no-save --package-lock=false --no-audit --no-fund playwright@1.66.1
+          export NODE_PATH="$RUNNER_TEMP/portfolio-locales/node_modules"
+          export CHROMIUM_EXECUTABLE="$(command -v google-chrome)"
+          test -x "$CHROMIUM_EXECUTABLE"
+          node --test tests/theme-all-locales.test.cjs
