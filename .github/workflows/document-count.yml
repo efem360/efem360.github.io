@@ -3,6 +3,7 @@ on:
   pull_request:
     paths:
       - 'docs/assets/badges.js'
+      - 'docs/assets/badges.css'
       - 'backend/portfolio-free/test-badges.mjs'
       - 'tests/document-count*.test.cjs'
       - '.github/workflows/document-count.yml'
@@ -11,7 +12,7 @@ permissions:
 jobs:
   native:
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:

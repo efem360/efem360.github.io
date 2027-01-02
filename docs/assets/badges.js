@@ -122,11 +122,11 @@ async function refreshInstitutionHints(){
  }catch{/* old deployment or unavailable summary: full verified catalogue still works */}
 }
 async function refreshDocuments(){
- if(!includesDocuments()||docLoading)return;docLoading=true;if(!docLoaded||docError){docError=false;render()}
+ if(docLoading)return;docLoading=true;if(!docLoaded||docError){docError=false;if(includesDocuments())render();else updateCounts()}
  try{const {config,client}=await configAndClient(),cat=await client.loadCatalog(config,{documentCategories:true});
   const next=cat.certificates.map(d=>({...d,base:cat.base,remote:true}));
-  const stamp=JSON.stringify(next);const first=!docLoaded;docLoaded=true;docError=false;if(first||stamp!==docStamp){docStamp=stamp;documents=next;if(includesDocuments())render()}
- }catch{docError=true;docLoaded=false;documents=[];docStamp="error";if(includesDocuments())render()}finally{docLoading=false}
+  const stamp=JSON.stringify(next);const first=!docLoaded;docLoaded=true;docError=false;if(first||stamp!==docStamp){docStamp=stamp;documents=next;if(includesDocuments())render();else updateCounts()}
+ }catch{docError=true;docLoaded=false;documents=[];docStamp="error";if(includesDocuments())render();else updateCounts()}finally{docLoading=false}
 }
 function safeBadge(record,platform){
  if(!record||record.platform!==platform||typeof record.id!=="string"||typeof record.title!=="string"||record.title.length>160)return null;
@@ -142,7 +142,7 @@ async function refreshBadges(){
  try{const {config,client}=await configAndClient(),data=await client.loadBadges(config);if(data.schemaVersion!==1)throw Error("Badges unavailable");
   let changed=false;
   for(const p of ["google","github"]){if(Array.isArray(data[p])&&data[p].length<=500){const records=data[p].map(x=>safeBadge(x,p)).filter(Boolean);if(records.length!==data[p].length)continue;if(JSON.stringify(sourceBadges[p])!==JSON.stringify(records)){sourceBadges[p]=records;changed=true}}}
-  if(changed&&active!=="documents")render();
+  if(changed){if(active!=="documents")render();else updateCounts()}
  }catch{/* preserve the last verified display on temporary upstream failure */}finally{badgeLoading=false}
 }
 async function previewBlob(record,n=1){
@@ -150,10 +150,35 @@ async function previewBlob(record,n=1){
  return loadPage(record.base,record.id,n);
 }
 const make=(tag,cls,txt)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(txt)e.textContent=txt;return e};
-const css=make("link");css.rel="stylesheet";css.href="/assets/badges.css?v=83c328cf81b6b97f";document.head.append(css);
+const css=make("link");css.rel="stylesheet";css.href="/assets/badges.css?v=a59e5f11b8a8332d";document.head.append(css);
 const panel=make("section","verified-badges");panel.hidden=true;panel.setAttribute("aria-labelledby","verified-badges-title");const top=make("div","verified-badges-top");const title=make("h3","verified-badges-title",locale[0]);title.id="verified-badges-title";top.append(title);
-const controls=make("div","verified-badges-tabs");controls.setAttribute("role","group");controls.setAttribute("aria-label",locale[0]);const select=make("select","verified-badges-select");select.setAttribute("aria-label",locale[0]);const mobileFilter=make("div","verified-badges-mobile-filter");const mobileIcon=make("img","verified-filter-icon");mobileIcon.alt="";mobileIcon.width=14;mobileIcon.height=14;mobileIcon.hidden=true;mobileFilter.append(mobileIcon,select);top.append(controls,mobileFilter);
-const platforms={google:"Google Developer",github:"GitHub",documents:locale[1]};const brand={google:"/assets/badges/google-brand.png",github:"/assets/badges/github-brand.svg",documents:"/assets/badges/document-icon.svg"};const filters=[["google","Google Developer"],["github","GitHub"],["documents",locale[1]]];const row=make("div","verified-badges-row");row.setAttribute("aria-live","polite");panel.append(top,row);
+const controls=make("div","verified-badges-tabs");controls.setAttribute("role","group");controls.setAttribute("aria-label",locale[0]);const select=make("select","verified-badges-select");select.setAttribute("aria-label",locale[0]);const mobileFilter=make("div","verified-badges-mobile-filter");const mobileIcon=make("img","verified-filter-icon");mobileIcon.alt="";mobileIcon.width=14;mobileIcon.height=14;mobileIcon.hidden=true;const mobileLabel=make("span","verified-filter-label");mobileLabel.setAttribute("aria-hidden","true");const mobileName=make("span","verified-filter-name"),mobileCount=make("span","verified-filter-count");mobileLabel.append(mobileName,mobileCount);mobileFilter.append(mobileIcon,mobileLabel,select);top.append(controls,mobileFilter);
+const platforms={google:"Google Developer",github:"GitHub",documents:locale[1]};const brand={google:"/assets/badges/google-brand.png",github:"/assets/badges/github-brand.svg",documents:"/assets/badges/document-icon.svg"};const filters=[["google","Google Developer"],["github","GitHub"],["documents",locale[1]]];const row=make("div","verified-badges-row");row.setAttribute("aria-live","polite");row.setAttribute("aria-label",locale[0]);row.tabIndex=0;row.dir="ltr";
+const scrollWrap=make("div","verified-badges-scroll"),rail=make("div","verified-scroll-rail"),back=make("button","verified-scroll-arrow","‹"),forward=make("button","verified-scroll-arrow","›"),range=make("input","verified-scroll-range");
+back.type=forward.type="button";back.setAttribute("aria-label",locale[0]+" ←");forward.setAttribute("aria-label",locale[0]+" →");range.type="range";range.min="0";range.max="1000";range.step="10";range.value="0";range.setAttribute("aria-label",locale[0]+" ↔");
+rail.append(back,range,forward);scrollWrap.append(row,rail);panel.append(top,scrollWrap);
+const sourceCount=key=>key==="documents"?(docLoaded?documents.length:null):(sourceBadges[key]??fixedRecords.filter(b=>b.platform===key)).length;
+function countText(key){const n=sourceCount(key);return n===null?"—":"×"+n}
+function updateCounts(){
+ for(const b of controls.children){const key=b.dataset.filter;b.querySelector(".verified-filter-count").textContent=countText(key)}
+ for(const o of select.options)o.textContent=platforms[o.value]+" "+countText(o.value);
+ mobileName.textContent=platforms[active];mobileCount.textContent=countText(active);
+}
+const maxScroll=()=>Math.max(0,row.scrollWidth-row.clientWidth);
+function syncRail(){
+ const max=maxScroll(),left=Math.max(0,Math.min(max,row.scrollLeft)),overflow=max>1;
+ range.disabled=!overflow;back.disabled=!overflow||left<=1;forward.disabled=!overflow||left>=max-1;
+ range.value=overflow?String(Math.round(left/max*1000)):"0";range.setAttribute("aria-valuetext",Math.round(Number(range.value)/10)+"%");
+ const ratio=overflow?row.clientWidth/row.scrollWidth:1;range.style.setProperty("--rail-thumb",Math.max(12,Math.round(range.clientWidth*ratio))+"px");
+ scrollWrap.dataset.before=String(overflow&&left>1);scrollWrap.dataset.after=String(overflow&&left<max-1);
+}
+function moveRow(delta){row.scrollLeft=Math.max(0,Math.min(maxScroll(),row.scrollLeft+delta));syncRail()}
+back.onclick=()=>moveRow(-Math.max(49,Math.floor(row.clientWidth*.65)));
+forward.onclick=()=>moveRow(Math.max(49,Math.floor(row.clientWidth*.65)));
+range.addEventListener("input",()=>{row.scrollLeft=maxScroll()*Number(range.value)/1000;syncRail()});
+row.addEventListener("keydown",e=>{if(e.target!==row)return;if(["ArrowLeft","ArrowRight","Home","End"].includes(e.key)){e.preventDefault();if(e.key==="Home")row.scrollLeft=0;else if(e.key==="End")row.scrollLeft=maxScroll();else moveRow(e.key==="ArrowLeft"?-49:49);syncRail()}});
+if(typeof ResizeObserver==="function")new ResizeObserver(syncRail).observe(scrollWrap);
+
 // Viewed document state is private to this browser, never sent to a server.
 const documentSeenKey="portfolio.documents.seen.v1";
 const documentSeen=new Set();
@@ -302,7 +327,7 @@ function toggleOrbit(button,record){
  center.onclick=()=>advanceOrbit(state);
  paintOrbit(state,0);positionOrbit();if(orbitOpen===state)center.focus({preventScroll:true});
 }
-function render(){dismissOrbit();close();row.replaceChildren();
+let renderedFilter=null;function render(){const previous=renderedFilter===active?row.scrollLeft:0;renderedFilter=active;dismissOrbit();close();row.replaceChildren();
 if(includesDocuments())for(const group of groupDocuments(documents)){
  const doc=group.docs[0],record=documentRecord(doc);
  if(group.code){record.groupDocs=group.docs;if(group.docs.length>1){record.title=doc.institution;record.institutionName="";}}
@@ -320,14 +345,14 @@ if(includesDocuments())for(const group of groupDocuments(documents)){
   for(let i=0;i<3;i++){const dot=make("span");dot.setAttribute("aria-hidden","true");dots.append(dot)}row.append(dots);
  }else if(active==="documents")row.append(make("p","verified-badges-empty",docError?previewError:locale[2]));
 }for(const platform of ["google","github"]){if(active!==platform)continue;const records=sourceBadges[platform]??fixedRecords.filter(b=>b.platform===platform);for(const record of records)row.append(activate(record))}
-for(const b of controls.children)b.setAttribute("aria-pressed",String(b.dataset.filter===active));select.value=active;mobileFilter.dataset.filter=active;mobileIcon.hidden=!brand[active];if(brand[active])mobileIcon.src=brand[active];}
-for(const [key,label] of filters){const b=make("button","verified-badges-tab "+key);b.type="button";b.dataset.filter=key;if(brand[key]){const i=make("img","verified-filter-icon");i.src=brand[key];i.alt="";i.width=13;i.height=13;b.append(i)}b.append(make("span","",label));b.onclick=()=>{active=key;render();if(includesDocuments()&&!docLoaded){refreshInstitutionHints();refreshDocuments()}if(active!=="documents")refreshBadges()};controls.append(b);const o=make("option","",label);o.value=key;select.append(o)}select.onchange=()=>{active=select.value;render();if(includesDocuments()&&!docLoaded){refreshInstitutionHints();refreshDocuments()}if(active!=="documents")refreshBadges()};
+for(const b of controls.children)b.setAttribute("aria-pressed",String(b.dataset.filter===active));select.value=active;mobileFilter.dataset.filter=active;mobileIcon.hidden=!brand[active];if(brand[active])mobileIcon.src=brand[active];updateCounts();row.scrollLeft=previous;syncRail()}
+for(const [key,label] of filters){const b=make("button","verified-badges-tab "+key);b.type="button";b.dataset.filter=key;if(brand[key]){const i=make("img","verified-filter-icon");i.src=brand[key];i.alt="";i.width=13;i.height=13;b.append(i)}const labelWrap=make("span","verified-filter-label");labelWrap.append(make("span","verified-filter-name",label),make("span","verified-filter-count","—"));b.append(labelWrap);b.onclick=()=>{active=key;render();if(includesDocuments()&&!docLoaded){refreshInstitutionHints();refreshDocuments()}if(active!=="documents")refreshBadges()};controls.append(b);const o=make("option","",label);o.value=key;select.append(o)}select.onchange=()=>{active=select.value;render();if(includesDocuments()&&!docLoaded){refreshInstitutionHints();refreshDocuments()}if(active!=="documents")refreshBadges()};
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&(opened||orbitOpen)){e.preventDefault();if(opened)close();else dismissOrbit(true)}});
 document.addEventListener("pointerdown",e=>{
  if(orbitOpen&&!orbitOpen.el.contains(e.target)&&!orbitOpen.button.contains(e.target)&&!opened?.el.contains(e.target))dismissOrbit();
  if(opened&&!opened.el.contains(e.target)&&!opened.button.contains(e.target))close();
-});window.addEventListener("resize",()=>{dismissOrbit();close()});
-window.addEventListener("scroll",()=>{if(orbitOpen)positionOrbit();if(opened)position()},{passive:true,capture:true});row.addEventListener("scroll",()=>{if(orbitOpen)positionOrbit();if(opened)position()},{passive:true});
-host.append(panel);render();refreshBadges();document.addEventListener("visibilitychange",()=>{if(!document.hidden){if(includesDocuments())refreshDocuments();if(active!=="documents")refreshBadges()}});css.addEventListener("load",()=>{panel.hidden=false},{once:true});css.addEventListener("error",()=>{panel.hidden=false},{once:true});
+});window.addEventListener("resize",()=>{dismissOrbit();close();syncRail()});
+window.addEventListener("scroll",()=>{if(orbitOpen)positionOrbit();if(opened)position()},{passive:true,capture:true});row.addEventListener("scroll",()=>{syncRail();if(orbitOpen)positionOrbit();if(opened){const a=opened.button.getBoundingClientRect(),r=row.getBoundingClientRect();if(row.contains(opened.button)&&(a.right<=r.left||a.left>=r.right))close();else position()}},{passive:true});
+host.append(panel);render();refreshBadges();refreshDocuments();document.addEventListener("visibilitychange",()=>{if(!document.hidden){if(includesDocuments())refreshDocuments();if(active!=="documents")refreshBadges()}});css.addEventListener("load",()=>{panel.hidden=false;syncRail()},{once:true});css.addEventListener("error",()=>{panel.hidden=false;syncRail()},{once:true});
 })();
 
