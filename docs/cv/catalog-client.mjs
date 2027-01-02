@@ -169,7 +169,7 @@ export async function loadOpenDocument(config,person,language){
   if(!cache?.saved||result.revision!==cache.saved.revision||!safeId(result.revision)||result.id!==cache.saved.id||"pages" in result)throw Error("Invalid cached opening");
   const expected=checkedManifest(result.manifest),cached=cache.saved;
   if(JSON.stringify(expected)!==JSON.stringify(cached.manifest))throw Error("Changed cached geometry");
-  try{return {mode:"bundle",catalog,row:matches[0],packed:decodeBundle({mode:"bundle",manifest:expected,pages:cached.pages})}}
+  try{return {mode:"bundle",catalog,row:matches[0],revision:result.revision,packed:decodeBundle({mode:"bundle",manifest:expected,pages:cached.pages})}}
   catch(err){await cache.clear();return loadOpenDocument({...config,documentOpenEnabled:true},person,language)}
  }
  if(result.mode==="individual"){
@@ -180,7 +180,20 @@ export async function loadOpenDocument(config,person,language){
  if(result.mode!=="bundle"||!Array.isArray(result.pages)||result.pages.some(page=>!onlyKeys(page,["n","mime","data"])))throw Error("Invalid document bundle");
  const packed=decodeBundle(result);
  if(cache&&safeId(result.revision))await cache.write({id:result.id,revision:result.revision,manifest:packed.manifest,pages:result.pages});
- return {mode:"bundle",catalog,row:matches[0],packed};
+ return {mode:"bundle",catalog,row:matches[0],revision:safeId(result.revision),packed};
+}
+// Dedicated bounded raster metadata, no catalogue/manifest fan-out. Unsupported deployments return null.
+export async function loadRouteCover(config,person,language,requestedPage=1){
+ if(config?.documentOpenEnabled!==true)return null;
+ const base=apiBase(config),personId=safePerson(person),lang=safeLang(language);
+ if(!personId||!lang)throw Error("Invalid route");
+ const requested=Number.isSafeInteger(requestedPage)&&requestedPage>0?Math.min(1000,requestedPage):1;
+ let result;try{result=await getJSON(endpoint(base,"cover",{personId,lang,n:requested}),17*1024*1024)}
+ catch(err){if(base===EDGE&&config.edgeEnabled===true)return loadRouteCover({...config,edgeEnabled:false},person,language,requested);if(err?.message==="Protected API unavailable")return null;throw err}
+ if(!onlyKeys(result,["ok","mode","id","revision","title","manifest","n","mime","data"])||result.mode!=="cover"||!safeId(result.id)||!safeId(result.revision)||!safeText(result.title)||!onlyKeys(result.manifest,["pages","width","height"]))throw Error("Invalid route cover");
+ const manifest=checkedManifest(result.manifest),index=Math.min(manifest.pages,requested)-1;
+ if(result.n!==index+1)throw Error("Invalid cover page");
+ return {id:result.id,revision:result.revision,title:result.title,manifest,page:rasterBlob(result),index};
 }
 // Load the first requested page and its independently protected manifest together.
 // Other page numbers must still be clamped against the manifest before requesting.

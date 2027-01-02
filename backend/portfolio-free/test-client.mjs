@@ -184,3 +184,18 @@ calls.length=0;globalThis.fetch=async url=>{calls.push(String(url));return respo
 assert.equal((await loadPage(endpoint,id,1)).type,'image/webp');assert.equal(calls.length,1);
 }
 console.log('PASS: post-catalogue edge outage falls back once for four raster operations; untrusted origin, invalid page/PDF denied');
+{
+ const {loadRouteCover}=await import('../../docs/cv/catalog-client.mjs');
+ const edge='https://efem360-portfolio-preview.kemalkalender18.workers.dev/api', cfg={...conf,documentOpenEnabled:true,edgeEnabled:true,edgeEndpoint:edge};
+ const raster={ok:true,mode:'cover',id,revision:'b'.repeat(32),title:'Fixture',manifest:{pages:7,width:1000,height:1400},n:4,mime:'image/webp',data:btoa('RIFF1234WEBP')};
+ let calls=[];
+ globalThis.fetch=async url=>{calls.push(url);const q=new URL(url).searchParams;assert.equal(q.get('op'),'cover');assert.equal(q.get('personId'),'kemal');assert.equal(q.get('lang'),'tr');assert.equal(q.get('n'),'4');return response(raster)};
+ assert.equal((await loadRouteCover(cfg,'kemal','tr',4)).index,3);assert.equal(calls.length,1);
+ calls=[];globalThis.fetch=async url=>{calls.push(url);return url.startsWith(edge)?response({ok:false}):response(raster)};
+ assert.equal((await loadRouteCover(cfg,'kemal','tr',4)).page.type,'image/webp');assert.equal(calls.length,2);
+ globalThis.fetch=async()=>response({...raster,fileId:'private'});await assert.rejects(()=>loadRouteCover(cfg,'kemal','tr',4));
+ globalThis.fetch=async()=>response({...raster,n:3});await assert.rejects(()=>loadRouteCover(cfg,'kemal','tr',4));
+ globalThis.fetch=async()=>response({...raster,data:btoa('%PDF-1.7')});await assert.rejects(()=>loadRouteCover(cfg,'kemal','tr',4));
+ globalThis.fetch=async()=>response({ok:false});assert.equal(await loadRouteCover(cfg,'kemal','tr',4),null);
+ console.log('PASS: route cover one request, allowed fallback, private fields/PDF/wrong page rejected');
+}

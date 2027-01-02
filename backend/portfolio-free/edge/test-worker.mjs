@@ -7,13 +7,19 @@ const env={PORTFOLIO_KV:{get:async(k,opt)=>{reads++;if(Array.isArray(k))return n
 const get=async(q,method='GET')=>serve(new Request('https://worker.example/api?'+q,{method}),env,now);
 let res=await get('op=open&personId=kemal&lang=tr&cache=1');assert.equal(res.status,200);const opened=await res.json();assert.equal(opened.pages.length,7);assert.equal(reads,2);assert.equal(opened.revision,rev);assert.equal(opened.catalog.certificates.length,0);
 reads=0;res=await get('op=open&personId=kemal&lang=tr&cache=1&known='+rev);assert.equal((await res.json()).mode,'cached');assert.equal(reads,1);
+storage.set('edge:r:'+id+':'+rev+':p1',JSON.stringify(raster));storage.set('edge:r:'+id+':'+rev+':p7',JSON.stringify(raster));
+reads=0;res=await get('op=cover&personId=kemal&lang=tr&n=1');const cover=await res.json();assert.equal(cover.mode,'cover');assert.equal(cover.revision,rev);assert.equal(cover.data,raster);assert.equal(cover.n,1);assert.equal(reads,2);assert(!('catalog' in cover));
+assert.equal((await(await get('op=cover&personId=kemal&lang=tr&n=999')).json()).n,7);
+for(const q of ['n=0','n=1001','n=1.2','n=1e2'])assert.equal((await get('op=cover&personId=kemal&lang=tr&'+q)).status,404);
+assert.equal((await get('op=cover&personId=kemal&lang=en&n=1')).status,404);
+console.log('PASS: route cover reads two KV keys, no catalogue, clamped and invalid/missing route rejection');
 reads=0;res=await get('op=preview&id='+doc);assert.equal((await res.json()).data,raster);assert.equal(reads,2);
 res=await get('op=catalog&documentCategories=1');assert.equal((await res.json()).certificates[0].institution,'Fixture institution');
 res=await get('op=institutions');assert.equal((await res.json()).institutions.length,1);
 assert.equal((await get('op=page&id='+doc+'&n=2')).status,404);
 assert.equal((await get('op=source&id='+id)).status,404);assert.equal((await get('op=page&id='+id,'POST')).status,405);
 storage.set('edge:active:v1',JSON.stringify({...active,records:active.records.filter(x=>x.id!==doc)}));assert.equal((await get('op=preview&id='+doc)).status,404);
-storage.set('edge:active:v1',JSON.stringify({...active,expiresAt:now-1}));assert.equal((await get('op=open&personId=kemal&lang=tr')).status,503);
+storage.set('edge:active:v1',JSON.stringify({...active,expiresAt:now-1}));assert.equal((await get('op=open&personId=kemal&lang=tr')).status,503);assert.equal((await get('op=cover&personId=kemal&lang=tr&n=1')).status,503);
 console.log('PASS: cold CV/preview two reads; warm revision one; catalogue/logo groups; expired/revoked/invalid/source/write denied.');
 
 const hour=60*60*1000;

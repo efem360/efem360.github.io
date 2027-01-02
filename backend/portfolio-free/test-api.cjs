@@ -121,6 +121,26 @@ console.log('PASS: verified badge dates retain only same-tier history; invalid a
  badFolder=true;assert.equal(open().ok,false);badFolder=false;
  badPage=true;assert.equal(open().ok,false);badPage=false;
  active=Array.from({length:501},(_,i)=>({...source,personId:'person'+i}));assert.equal(open('person1','tr').ok,false);
+ // Dedicated route cover does not resolve unrelated CVs/certificates or call the full catalogue.
+ active=[source,another,certificate];let routeReads=0,resolveReads=0;const oldRows=sandbox.rows,oldResolve=sandbox.resolve;
+ sandbox.rows=kind=>{assert.equal(kind,'cv');routeReads++;return active.filter(r=>r.kind==='cv')};
+ sandbox.resolve=r=>{resolveReads++;assert.equal(r.id,id);return r};
+ const cover=(args={})=>sandbox.doGet({parameter:{op:'cover',personId:'kemal',lang:'tr',n:'1',...args}});
+ pageReads=0;const beforeCatalogue=catalogueReads,first=cover();
+ assert.equal(first.ok,true);assert.equal(first.mode,'cover');assert.equal(first.id,id);assert.equal(first.n,1);assert.equal(first.revision,initial.revision);
+ assert.equal(routeReads,1);assert.equal(resolveReads,1);assert.equal(pageReads,1);assert.equal(catalogueReads,beforeCatalogue);assert(!('catalog' in first));
+ assert(Buffer.from(first.data,'base64').equals(raster(1)));
+ assert.equal(cover({n:'999'}).n,3);
+ for(const q of [{n:'0'},{n:'1001'},{n:'1.2'},{n:'1e2'},{personId:'../'},{lang:'en'}])assert.equal(cover(q).ok,false);
+ sourceActive=false;assert.equal(cover().ok,false);sourceActive=true;
+ changedReady=true;assert.equal(cover().ok,false);changedReady=false;
+ badFolder=true;assert.equal(cover().ok,false);badFolder=false;
+ badPage=true;assert.equal(cover().ok,false);badPage=false;
+ active=[source,{...source}];assert.equal(cover().ok,false);
+ for(const secret of [folder,'private-source-file','another-private-file','no-raw-object','drive.google.com','"f":','"version":','"link":'])assert(!JSON.stringify(first).includes(secret));
+ sandbox.rows=oldRows;sandbox.resolve=oldResolve;
+ console.log('PASS: dedicated CV cover one active route/raster, no catalogue, clamped page, final recheck, revoked/invalid/duplicate denied');
+
 }
 console.log('PASS: one-request exact bundled bytes, sanitized complete catalogue, strict route/no-match/duplicate handling, limits and final source/render recheck');
 
