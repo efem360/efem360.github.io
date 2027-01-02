@@ -339,6 +339,7 @@ function doGet(e){
  try{
   const q=e&&e.parameter||{},op=q.op||'catalog';
   if(op==='catalog')return json({ok:true,...publicCatalogue(activeCatalogue(undefined,true),q.documentCategories==='1',q.documentCategories==='1'?institutionRegistry():new Map())});
+  if(op==='publicationRevision')return json({ok:true,schemaVersion:1,digest:publicationDigest(edgeCatalogue())});
   if(op==='institutions')return json({ok:true,schemaVersion:1,institutions:publishedInstitutions()});
   if(op==='badges'){if(badgeDue())dispatch('badges');return json({ok:true,...badgeData()})}
   if(op==='open')return json({ok:true,...openDocument(q)});
@@ -405,6 +406,12 @@ function commitBadges(x){
 }
 // HMAC-authenticated synchronization of already published render derivatives.
 // It never transfers originals or source URLs to the edge.
+// Anonymous freshness proof: digest only, no row data, IDs, URLs or PDF bytes.
+function canonicalPublication(x){if(Array.isArray(x))return '['+x.map(canonicalPublication).join(',')+']';if(x&&typeof x==='object')return '{'+Object.keys(x).sort().map(k=>JSON.stringify(k)+':'+canonicalPublication(x[k])).join(',')+'}';return JSON.stringify(x)}
+// Store repeated logo payloads once in the digest input; full bytes still
+// participate, so a logo change cannot accidentally renew an old catalogue.
+function compactPublication(records){const logos=[],seen=new Map();const source=[...records].sort((a,b)=>a.id.localeCompare(b.id)).map(r=>{const {available,bundled,uploadedAt,...row}=r;if(typeof row.icon?.src==='string'){const src=row.icon.src;if(!seen.has(src)){seen.set(src,logos.length);logos.push(src)}row.icon={...row.icon,srcIndex:seen.get(src)};delete row.icon.src}return row});return {source,logos}}
+function publicationDigest(records){return digest(canonicalPublication(compactPublication(records)))}
 function edgeCatalogue(){
  const all=listActive(),registry=institutionRegistry(),publicRows=publicCatalogue(all,true,registry),byId=new Map([...publicRows.cvs,...publicRows.certificates].map(r=>[r.id,r])),records=[];
  for(const r of all){
