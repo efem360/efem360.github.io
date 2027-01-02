@@ -72,6 +72,25 @@ async function getJSON(url,max=512000){
  const raw=await r.text();if(raw.length>max)throw Error("Response too large");
  const data=JSON.parse(raw);if(data?.ok!==true)throw Error("Protected API unavailable");return data;
 }
+// Some consumers only retain the selected API base, not the complete config.
+// During an edge transport failure, read the fixed, same-origin public config
+// and attempt the exact allowlisted protected raster origin once.
+async function getRasterJSON(base,op,args,max){
+ try{return await getJSON(endpoint(base,op,args),max)}
+ catch(err){
+  if(base!==EDGE||!["manifest","page","preview","bundle"].includes(op)||
+     (!(err instanceof TypeError)&&err?.message!=="Protected API unavailable"))throw err;
+  const configURL=BASE+"/cv/sources.json";
+  const response=await fetch(configURL,{credentials:"omit",cache:"no-store",redirect:"error",referrerPolicy:"no-referrer"});
+  if(!response.ok||(response.url&&response.url!==configURL)||
+     !/^application\/json(?:;|$)/i.test(response.headers.get("content-type")||""))throw err;
+  const text=await response.text();if(text.length>8192)throw err;
+  const config=JSON.parse(text),origin=config.protectedScriptEndpoint;
+  if(config.edgeEnabled!==true||config.edgeEndpoint!==EDGE||typeof origin!=="string"||
+     !/^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/.test(origin))throw err;
+  return getJSON(endpoint(origin,op,args),max);
+ }
+}
 export async function loadCatalog(config,{documentCategories=false}={}){
  const base=apiBase(config);try{
  const cat=normalizeCatalogue(await getJSON(endpoint(base,"catalog",documentCategories?{documentCategories:1}:{}),2000000));return {...cat,base};
@@ -87,7 +106,7 @@ function checkedManifest(m){
 }
 export async function loadManifest(base,id){
  if(!safeId(id))throw Error("Invalid source");
- return checkedManifest(await getJSON(endpoint(base,"manifest",{id}),4000));
+ return checkedManifest(await getRasterJSON(base,"manifest",{id},4000));
 }
 function rasterBlob(r){
  if(!r||r.mime!=="image/webp"||typeof r.data!=="string"||r.data.length>16*1024*1024)throw Error("Invalid raster page");
@@ -96,7 +115,8 @@ function rasterBlob(r){
  return new Blob([h],{type:"image/webp"});
 }
 export async function loadPage(base,id,n){
- return rasterBlob(await getJSON(pageURL(base,id,n),17*1024*1024));
+ pageURL(base,id,n); // Validate the same public page coordinates before either request.
+ return rasterBlob(await getRasterJSON(base,"page",{id,n},17*1024*1024));
 }
 function decodeBundle(result){
  const manifest=checkedManifest(result.manifest);
@@ -113,7 +133,7 @@ function decodeBundle(result){
 export async function loadBundle(base,id){
  if(!safeId(id))throw Error("Invalid source");
  let result;
- try{result=await getJSON(endpoint(base,"bundle",{id}),12*1024*1024)}
+ try{result=await getRasterJSON(base,"bundle",{id},12*1024*1024)}
  catch(err){if(err?.message==="Protected API unavailable")return null;throw err}
  return decodeBundle(result);
 }
@@ -177,7 +197,7 @@ export async function loadOpeningPage(base,id,requestedPage=1){
 export async function loadDocumentPreview(base,id){
  if(!safeId(id))throw Error("Invalid source");
  let packed;const cache=await rasterCache("doc-"+id),args={id,...(cache?{cache:1,...(cache.saved?{known:cache.saved.revision}:{})}:{})};
- try{packed=await getJSON(endpoint(base,"preview",args),17*1024*1024)}
+ try{packed=await getRasterJSON(base,"preview",args,17*1024*1024)}
  catch(err){await cache?.clear();if(err?.message==="Protected API unavailable")return loadOpeningPage(base,id,1);throw err}
  if(packed.mode==="cached"){
   if(!onlyKeys(packed,["ok","mode","manifest","revision"])||!cache?.saved||packed.revision!==cache.saved.revision||!safeId(packed.revision))throw Error("Invalid cached preview");
