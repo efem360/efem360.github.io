@@ -3,6 +3,7 @@ on:
   pull_request:
     paths:
       - 'docs/assets/badges.js'
+      - 'backend/portfolio-free/test-badges.mjs'
       - 'tests/document-count*.test.cjs'
       - '.github/workflows/document-count.yml'
 permissions:
