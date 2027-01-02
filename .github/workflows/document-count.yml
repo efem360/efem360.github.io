@@ -1,0 +1,33 @@
+name: Portfolio document count regression
+on:
+  pull_request:
+    paths:
+      - 'docs/assets/badges.js'
+      - 'tests/document-count*.test.cjs'
+      - '.github/workflows/document-count.yml'
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: 22
+      - name: Offline count, document orbit and existing badge checks
+        run: |
+          node --check docs/assets/badges.js
+          node --test tests/document-count.test.cjs
+          node backend/portfolio-free/test-document-icons.cjs
+          node backend/portfolio-free/test-badges.mjs
+      - name: Native TR and EN desktop and mobile controlled catalogue
+        run: |
+          npm install --prefix "$RUNNER_TEMP/document-count-test" --ignore-scripts --no-save --package-lock=false --no-audit --no-fund playwright@1.66.1
+          export NODE_PATH="$RUNNER_TEMP/document-count-test/node_modules"
+          export CHROMIUM_EXECUTABLE="$(command -v google-chrome)"
+          test -x "$CHROMIUM_EXECUTABLE"
+          node --test tests/document-count-native.test.cjs
