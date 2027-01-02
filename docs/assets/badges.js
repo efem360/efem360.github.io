@@ -141,7 +141,7 @@ async function previewBlob(record,n=1){
  return loadPage(record.base,record.id,n);
 }
 const make=(tag,cls,txt)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(txt)e.textContent=txt;return e};
-const css=make("link");css.rel="stylesheet";css.href="/assets/badges.css?v=20270101docorbit1";document.head.append(css);
+const css=make("link");css.rel="stylesheet";css.href="/assets/badges.css?v=83c328cf81b6b97f";document.head.append(css);
 const panel=make("section","verified-badges");panel.hidden=true;panel.setAttribute("aria-labelledby","verified-badges-title");const top=make("div","verified-badges-top");const title=make("h3","verified-badges-title",locale[0]);title.id="verified-badges-title";top.append(title);
 const controls=make("div","verified-badges-tabs");controls.setAttribute("role","group");controls.setAttribute("aria-label",locale[0]);const select=make("select","verified-badges-select");select.setAttribute("aria-label",locale[0]);const mobileFilter=make("div","verified-badges-mobile-filter");const mobileIcon=make("img","verified-filter-icon");mobileIcon.alt="";mobileIcon.width=14;mobileIcon.height=14;mobileIcon.hidden=true;mobileFilter.append(mobileIcon,select);top.append(controls,mobileFilter);
 const platforms={google:"Google Developer",github:"GitHub",documents:locale[2]};const brand={google:"/assets/badges/google-brand.png",github:"/assets/badges/github-brand.svg",documents:"/assets/badges/document-icon.svg"};const filters=[["all",locale[1]],["google","Google Developer"],["github","GitHub"],["documents",locale[2]]];const row=make("div","verified-badges-row");row.setAttribute("aria-live","polite");panel.append(top,row);
