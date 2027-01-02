@@ -10,6 +10,7 @@ ACTIVE='edge:active:v1'
 MAX_WRITES=200  # for a single run; Cloudflare free quota remains a hard cap
 MAX_BUNDLE=8*1024*1024
 TTL=3*86400
+SNAPSHOT_MAX_AGE_MS=60*60*1000
 def valid_id(v):return isinstance(v,str) and bool(re.fullmatch('[a-f0-9]{32}',v))
 def stable(records):return sorted(records,key=lambda r:r['id'])
 def key(row,part):return 'edge:r:'+row['id']+':'+row['revision']+':'+part
@@ -69,7 +70,7 @@ def sync(source,edge):
     # All catalogue records are present; unavailable rasters explicitly fall back.
     if len(ready)!=len(first):raise RuntimeError('catalogue incomplete')
     published=int(time.time()*1000)
-    edge.put(ACTIVE,{'schemaVersion':1,'createdAt':published,'expiresAt':published+20*60*1000,'records':ready})
+    edge.put(ACTIVE,{'schemaVersion':1,'createdAt':published,'expiresAt':published+SNAPSHOT_MAX_AGE_MS,'records':ready})
     # Old raster keys are not reachable once the active manifest changes, and
     # automatically expire within 72 hours; no public deletion API.
     return len(ready)
