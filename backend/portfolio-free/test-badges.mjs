@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
+import crypto from 'node:crypto';
 const source=fs.readFileSync(new URL('../../docs/assets/badges.js',import.meta.url),'utf8');
 const helper=source.slice(source.indexOf('function badgeMark('),source.indexOf('const fixedRecords='));
 const mark=vm.runInNewContext(helper+';badgeMark');
@@ -52,3 +53,21 @@ assert.equal(localized.tr[0],'Sertifikalar');
 assert.equal(localized.en[0],'Certificates');
 for(const values of Object.values(localized)){assert.equal(values.length,3);assert.ok(values.every(v=>typeof v==='string'&&v.trim()));}
 console.log("PASS: all 60 translated certificate titles, three isolated categories, default Google, document loading only on selection.");
+
+const root=new URL('../../docs/',import.meta.url);
+const pages=[new URL('index.html',root),...fs.readdirSync(root,{withFileTypes:true}).filter(x=>x.isDirectory()).map(x=>new URL(x.name+'/index.html',root)).filter(x=>fs.existsSync(x))].filter(x=>fs.readFileSync(x,'utf8').includes('/assets/badges.js?v='));
+assert.equal(pages.length,60);
+const token=crypto.createHash('sha256').update(source).digest('hex').slice(0,16);
+for(const p of pages){const html=fs.readFileSync(p,'utf8');
+ assert.equal((html.match(/\/assets\/badges\.js\?v=[A-Za-z0-9_-]+/g)||[]).length,1);
+ assert.ok(html.includes('/assets/badges.js?v='+token));
+ const firefox=html.match(/<details class="distribution-choice"><summary class="store firefox"[\s\S]*?<\/details>/)?.[0];
+ assert.ok(firefox);assert.match(firefox,/<span class="store-emblem" aria-hidden="true">F<\/span>/);
+ assert.match(firefox,/<strong>Mozilla Firefox<\/strong>/);
+ assert.ok(firefox.includes('https://addons.mozilla.org/addon/youtube-master-hub/'));
+ assert.ok(firefox.includes('https://github.com/efem360/Google-Master-Hub#installation'));
+ assert.equal((html.match(/<p class="store-brand-notice"[^>]*>[^<]*<\/p>/g)||[]).length,1);
+ assert.ok(html.includes(p.pathname.endsWith('/tr/index.html')?'Firefox ve logosu Mozilla.org’un ticari markalarıdır.':'Firefox and its logo are Mozilla.org trademarks.'));
+ assert.doesNotMatch(html,/Other marks belong to their respective owners\.|Diğer markalar ilgili sahiplerine aittir\./);
+}
+console.log('PASS: all 60 immutable locale refs, exact Mozilla Firefox card and store links, concise required visible attribution.');
