@@ -385,15 +385,16 @@ function commitBadges(x){
    if(!item||item.platform!==p||!clean(item.id,100)||!clean(item.title,160)||typeof item.image!=='string')continue;
    const pattern=p==='github'?/^https:\/\/github\.githubassets\.com\/assets\/[A-Za-z0-9_.-]+\.(png|webp|svg)$/:/^https:\/\/(?:www\.gstatic\.com|developers\.google\.com)\/(?:googledevelopers\/)?profile\/badges\/[A-Za-z0-9_./-]+\.(svg|png|webp)$/;
    if(!pattern.test(item.image)||item.image.includes('..'))continue;
-   const saved={platform:p,id:item.id,title:item.title,description:clean(item.description,200)||item.title,image:item.image};
-   if(p==='github'){
-    if(typeof item.tier==='string'&&/^x[1-9][0-9]{0,3}$/.test(item.tier))saved.tier=item.tier;
-    // Retain a previously verified date only for the same achievement and tier.
-    const prior=Array.isArray(old.github)?old.github.find(b=>b.id===item.id&&(b.tier||'')===(saved.tier||'')):null;
-    const validDate=v=>{if(typeof v!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(v))return false;const d=new Date(v+'T00:00:00Z');return !isNaN(d.getTime())&&d.toISOString().slice(0,10)===v};
-    const date=validDate(item.earnedDate)?item.earnedDate:prior&&validDate(prior.earnedDate)?prior.earnedDate:null;
-    if(date)saved.earnedDate=date;
-   }
+   const saved={platform:p,id:item.id,title:item.title,description:'',image:item.image};
+   if(p==='github'&&typeof item.tier==='string'&&/^x[1-9][0-9]{0,3}$/.test(item.tier))saved.tier=item.tier;
+   // Preserve verified metadata only for the same exact achievement, artwork and tier.
+   const prior=Array.isArray(old[p])?old[p].find(b=>b.id===item.id&&b.image===item.image&&(b.tier||'')===(saved.tier||'')):null;
+   const validDate=v=>{if(typeof v!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(v))return false;const d=new Date(v+'T00:00:00Z');return !isNaN(d.getTime())&&d.toISOString().slice(0,10)===v};
+   const date=validDate(item.earnedDate)?item.earnedDate:prior&&validDate(prior.earnedDate)?prior.earnedDate:null;
+   if(date)saved.earnedDate=date;
+   const official=v=>typeof v==='string'&&v.trim()&&v.length<=1000&&!/[<>]/.test(v)&&!/(?:https?:\/\/|javascript:)/i.test(v)?clean(v,1000):null;
+   if(p==='google'&&(!date||!official(item.description)))continue;
+   saved.description=official(item.description)||(prior&&prior.description!==prior.title?official(prior.description):null)||'';
    if(p==='google'&&Number.isInteger(item.counter)&&item.counter>0&&item.counter<=9999)saved.counter=item.counter;
    result.push(saved);
   }

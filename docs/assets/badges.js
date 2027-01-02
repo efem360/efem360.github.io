@@ -91,6 +91,14 @@ function validEarnedDate(value){
  if(typeof value!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(value))return false;
  const parsed=new Date(value+"T00:00:00Z");return !Number.isNaN(parsed.getTime())&&parsed.toISOString().slice(0,10)===value;
 }
+function badgeDateLabel(value,language){
+ if(!validEarnedDate(value))return "";
+ try{return new Intl.DateTimeFormat(language,{day:"numeric",month:"long",year:"numeric",timeZone:"UTC"}).format(new Date(value+"T00:00:00Z"))}catch{return value}
+}
+function officialBadgeDescription(record){
+ const value=record.description;
+ return typeof value==="string"&&value.trim()&&value.length<=1000&&value!==record.title&&!/[<>]/.test(value)&&!/(?:https?:\/\/|javascript:)/i.test(value)?value:"";
+}
 function githubDateLabel(record,language){
  const source=validEarnedDate(record.earnedDate)?record.earnedDate:verifiedGithubDates[record.id+":"+badgeMark(record)];
  if(!source)return language==="tr"?"Kazanılma tarihi mevcut değil":"Date unavailable";
@@ -125,7 +133,8 @@ function safeBadge(record,platform){
  try{const u=new URL(record.image);if(u.protocol!=="https:"||u.username||u.password||u.port||u.search||u.hash)return null;
   if(platform==="github"&&(u.hostname!=="github.githubassets.com"||!/^\/assets\/[a-zA-Z0-9_.-]+\.(png|webp|svg)$/.test(u.pathname)))return null;
   if(platform==="google"&&(!["www.gstatic.com","developers.google.com"].includes(u.hostname)||!/^\/(googledevelopers\/)?profile\/badges\/[a-zA-Z0-9_./-]+\.(svg|png|webp)$/.test(u.pathname)||u.pathname.includes("..")))return null;
-  return {platform,id:record.id,title:record.title,description:platform==="github"?githubDateLabel(record,lang):typeof record.description==="string"?record.description.slice(0,180):record.title,image:u.href,tier:typeof record.tier==="string"?record.tier:null,counter:Number.isInteger(record.counter)?record.counter:null};
+  const official=officialBadgeDescription(record),date=platform==="github"?githubDateLabel(record,lang):badgeDateLabel(record.earnedDate,lang);
+  return {platform,id:record.id,title:record.title,description:official,earnedLabel:date,image:u.href,tier:typeof record.tier==="string"?record.tier:null,counter:Number.isInteger(record.counter)?record.counter:null};
  }catch{return null}
 }
 async function refreshBadges(){
@@ -189,7 +198,10 @@ function open(button,record,sticky=false){
    loader.append(icon,make("span","verified-document-loading-label",text),track);pop.setAttribute("aria-busy","true");pop.append(loader);
   }else im.src=record.preview;
   pop.append(im);
- }else pop.append(make("div","verified-badge-popover-description",record.description));
+ }else {
+  if(record.earnedLabel)pop.append(make("div","verified-badge-popover-description",record.earnedLabel));
+  if(record.description){const detail=make("div","verified-badge-popover-description",record.description);if(record.earnedLabel){detail.style.maxHeight="min(45vh, 280px)";detail.style.overflowY="auto";detail.tabIndex=0}pop.append(detail)}
+ }
  document.body.append(pop);button.setAttribute("aria-expanded","true");button.setAttribute("aria-describedby",pop.id);
  opened={el:pop,button,sticky};position();
  if(record.remote){

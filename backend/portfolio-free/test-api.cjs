@@ -70,10 +70,14 @@ console.log('PASS: bundle exact bytes/order, no source metadata, bounded fallbac
  sandbox.privateRoot=()=>({getFilesByName:()=>({hasNext:()=>false}),createFile:(_name,contents)=>{saved=JSON.parse(contents);return file}});
  sandbox.MimeType={PLAIN_TEXT:'text/plain'};
  const badge={platform:'github',id:'pull-shark',title:'Pull Shark · x2',image:'https://github.githubassets.com/assets/pull-shark.png',tier:'x2',earnedDate:'2026-12-09'};
- sandbox.commitBadges({github:[badge]});assert.equal(saved.github[0].earnedDate,'2026-12-09');
+ sandbox.commitBadges({github:[{...badge,description:'Official GitHub explanation'}]});assert.equal(saved.github[0].earnedDate,'2026-12-09');assert.equal(saved.github[0].description,'Official GitHub explanation');
  sandbox.commitBadges({github:[{...badge,earnedDate:'2026-02-30'}]});assert.equal(saved.github[0].earnedDate,'2026-12-09');
  sandbox.commitBadges({github:[{...badge,title:'Pull Shark · x3',tier:'x3',earnedDate:null}]});assert(!('earnedDate' in saved.github[0]));
  sandbox.commitBadges({github:[{...badge,title:'Pull Shark · x3',tier:'x3',earnedDate:'2027-01-01'}]});assert.equal(saved.github[0].earnedDate,'2027-01-01');
+ const google={platform:'google',id:'identity',title:'Identity',image:'https://www.gstatic.com/googledevelopers/profile/badges/playlists/identity/image.svg',earnedDate:'2027-01-02',description:'Official long description. '.repeat(20).trim()};
+ sandbox.commitBadges({google:[google]});assert.equal(saved.google[0].description,google.description);assert.equal(saved.google[0].earnedDate,google.earnedDate);
+ sandbox.commitBadges({google:[{...google,description:'<script>bad</script>'}]});assert.equal(saved.google[0].description,google.description);
+ sandbox.commitBadges({google:[{...google,description:'x'.repeat(1001)}]});assert.equal(saved.google[0].description,google.description);
 }
 console.log('PASS: verified badge dates retain only same-tier history; invalid and stale-tier dates rejected');
 
