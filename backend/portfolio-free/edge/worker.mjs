@@ -1,6 +1,6 @@
 // Read-only anonymous distribution of explicitly published WebP derivatives.
 // No Drive credentials, PDF source, or write route exists on this Worker.
-const ORIGIN='https://efem360.github.io', ACTIVE='edge:active:v1', MAX_AGE=20*60*1000;
+const ORIGIN='https://efem360.github.io', ACTIVE='edge:active:v1', MAX_AGE=60*60*1000;
 const validId=x=>typeof x==='string'&&/^[a-f0-9]{32}$/.test(x);
 const safeText=(x,n)=>typeof x==='string'&&x.length>0&&x.length<=n&&!/https?:\/\//i.test(x);
 const geom=m=>m&&Number.isInteger(m.pages)&&m.pages>0&&m.pages<=1000&&Number.isInteger(m.width)&&m.width>0&&Number.isInteger(m.height)&&m.height>0&&m.width*m.height<=12500000;
