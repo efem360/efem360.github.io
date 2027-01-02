@@ -11,6 +11,18 @@
     if(!Array.isArray(words)||words.length!==18||words.some(v=>typeof v!=='string'||!v.trim())) return;
   } catch { return; }
   const [openText,closeText,pauseText,resumeText,minimizeText,quizText,tipText,nextText,rightText,wrongText,prompt,tipHello,tipSmall,tipNames,profilesText,discoverText,explainType,explainStrict]=words;
+  // Independent, versioned public project facts; a missing locale never falls back to another language.
+  let factWords=null;
+  void(async()=>{try{const r=await fetch('/assets/debug-bot-facts.json?v=6ee04ff7bab8e1ac',{credentials:'omit'});if(r.ok){const all=await r.json(),a=all[document.documentElement.lang];if(Array.isArray(a)&&a.length===27&&a.every(v=>typeof v==='string'&&v.trim())&&new Set(a.slice(1)).size===26)factWords=a}}catch{}})();
+  const factProjects=[['gmh','Google Master Hub'],['ytmh','YouTube Master Hub'],['scripts','Tampermonkey Scripts'],['speech','Turkish Speech Synthesizer'],['instagram','Instagram Panel']];
+  function projectForFact(i){return factProjects[i<6?0:i<14?1:i<19?2:i<25?3:4]}
+  function makeFactDeck(count,last=-1,random=Math.random){
+    const deck=Array.from({length:count},(_,i)=>i);for(let i=deck.length-1;i>0;i--){const j=Math.floor(random()*(i+1));[deck[i],deck[j]]=[deck[j],deck[i]]}
+    if(deck.length>1&&deck[0]===last)[deck[0],deck[1]]=[deck[1],deck[0]];return deck;
+  }
+  let factDeck=[],lastFact=-1;
+  function nextFact(){if(!factWords)return null;if(!factDeck.length)factDeck=makeFactDeck(26,lastFact);const index=factDeck[0];const [project,label]=projectForFact(index);return {index,project,label,lead:factWords[0],text:factWords[index+1]}}
+
   const make=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e};
   const button=(cls,text,label)=>{const b=make('button',cls,text);b.type='button';if(label)b.setAttribute('aria-label',label);return b};
   const shell=make('div','debugbot-shell no-travel');shell.hidden=true;shell.dataset.pose='idle';
@@ -162,6 +174,9 @@
     shell.hidden=minimized;dock.hidden=!minimized;lastKnown={x:chosen.x,y:chosen.y};
     return {...chosen,travel,flight,duration,direction:chosen.x>=(origin?.x??current.left)?'walk-right':'walk-left'};
   }
+  // Mouth coordinates observed in the original 192×192 sprite cells, not the body centre.
+  const facePoints={idle:[94,89],inspect:[89,93],typing:[89,101],repair:[98,93],tablet:[107,97],phone:[60,89],whisper:[94,96],'show-phone':[121,71],read:[86,96],wave:[93,85],rest:[84,78],think:[96,84]};
+  function faceAnchor(rect,poseName){const p=facePoints[poseName]||facePoints.idle;return {x:rect.left+rect.width*p[0]/192,y:rect.top+rect.height*p[1]/192}}
   function placeSpeech(el,interactive=false){
     if(shell.hidden)return false;
     let r=shell.getBoundingClientRect();
@@ -169,8 +184,8 @@
     const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
     const textObstacles=blockers(true),controlObstacles=interactive?blockers(false):textObstacles;
     const possible=(r)=>{
-      const yy=clamp(r.top+(r.height-b.height)/2,6,innerHeight-b.height-6);
-      const xx=clamp(r.left+(r.width-b.width)/2,6,innerWidth-b.width-6);
+      const face=faceAnchor(r,shell.dataset.pose),yy=clamp(interactive?r.top+(r.height-b.height)/2:face.y-b.height*.64,6,innerHeight-b.height-6);
+      const xx=clamp(interactive?r.left+(r.width-b.width)/2:face.x-b.width/2,6,innerWidth-b.width-6);
       const list=[{x:r.left-b.width-gap,y:yy,side:'left'},{x:r.right+gap,y:yy,side:'right'},{x:xx,y:r.top-b.height-gap,side:'above'},{x:xx,y:r.bottom+gap,side:'below'}];
       // A balloon may be vertically offset while its tail still points at the character.
       for(const y of [clamp(r.top-12,6,innerHeight-b.height-6),clamp(r.bottom-b.height+12,6,innerHeight-b.height-6)]){
@@ -179,10 +194,13 @@
       return list.filter(p=>{
         if(!within({left:p.x,top:p.y,right:p.x+b.width,bottom:p.y+b.height}))return false;
         if(interactive)return true;
-        // Autonomous speech must meet a real side of the mascot, not just point from afar.
+        // A below-body arrow visually points at feet. Skip it instead of faking speech.
+        if(p.side==='below')return false;
+        // Align the tail with the sprite face and keep a real adjacent overlap.
         const vertical=p.side==='left'||p.side==='right';
         const overlap=vertical?Math.min(p.y+b.height,r.bottom)-Math.max(p.y,r.top):Math.min(p.x+b.width,r.right)-Math.max(p.x,r.left);
-        return overlap>=Math.min(12,vertical?b.height:b.width);
+        const coordinate=vertical?face.y-p.y:face.x-p.x,extent=vertical?b.height:b.width;
+        return overlap>=Math.min(12,extent)&&coordinate>=8&&coordinate<=extent-8;
       });
     };
     const fits=(p,obstacles)=>rectSafe({left:p.x,top:p.y,right:p.x+b.width,bottom:p.y+b.height},obstacles);
@@ -212,20 +230,22 @@
     }
     if(!p){el.hidden=true;return false}
     el.hidden=false;el.style.left=p.x+'px';el.style.top=p.y+'px';el.dataset.side=p.side;
-    el.style.setProperty('--pointer-y',clamp(r.top+r.height/2-p.y-5,8,b.height-18)+'px');
-    el.style.setProperty('--pointer-x',clamp(r.left+r.width/2-p.x-5,8,b.width-18)+'px');return true;
+    const anchor=interactive?{x:r.left+r.width/2,y:r.top+r.height/2}:faceAnchor(r,shell.dataset.pose),half=interactive?5:4;
+    el.style.setProperty('--pointer-y',clamp(anchor.y-p.y-half,interactive?8:4,b.height-(interactive?18:12))+'px');
+    el.style.setProperty('--pointer-x',clamp(anchor.x-p.x-half,interactive?8:4,b.width-(interactive?18:12))+'px');return true;
   }
   function readingDuration(text){
     const chars=Array.from(text.trim()).length;
     const words=text.trim().split(/\s+/u).filter(Boolean).length;
     return Math.max(10000,Math.min(22000,3300+Math.max(chars*115,words*620)));
   }
-  function showBubble(text){
-    if(open||blocked||mode!=='active'||media.matches||document.hidden||shell.hidden)return 0;
+  function showBubble(fact){
+    if(!fact||open||blocked||mode!=='active'||media.matches||document.hidden||shell.hidden)return 0;
     freeze();
-    bubble.textContent=text;bubble.hidden=false;
+    bubble.replaceChildren(make('span','debugbot-fact-lead',fact.lead),make('span','debugbot-fact-project',fact.label),make('span','debugbot-fact-text',fact.text));bubble.dataset.project=fact.project;bubble.dataset.fact=String(fact.index);bubble.hidden=false;
     if(!placeSpeech(bubble))return 0;
-    const duration=readingDuration(text);
+    factDeck.shift();lastFact=fact.index;
+    const duration=readingDuration([fact.lead,fact.label,fact.text].join(' '));
     speechUntil=Date.now()+duration;
     clearTimeout(bubbleTimer);
     bubbleTimer=setTimeout(()=>{bubble.hidden=true;speechUntil=0;bubbleTimer=0},duration);
@@ -356,7 +376,7 @@
       bubble.hidden=true;const p=choosePosition(true);if(!p?.travel)pose('tablet');
       schedule(p?.travel?p.duration+180:1800);
     }else{
-      pose(step.pose);const duration=Date.now()-lastTip>=20000?showBubble(step.text):0;if(duration)lastTip=Date.now();schedule(duration?duration+350:1800);
+      pose(step.pose);const duration=Date.now()-lastTip>=20000?showBubble(nextFact()):0;if(duration)lastTip=Date.now();schedule(duration?duration+350:1800);
     }
   }
   function closePanel(focus=true){
