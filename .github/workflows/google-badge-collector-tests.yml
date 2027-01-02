@@ -1,0 +1,24 @@
+name: Complete Google earned badge regression
+on:
+  pull_request:
+    paths:
+      - 'backend/portfolio-free/worker/badges.py'
+      - 'backend/portfolio-free/worker/test_badges.py'
+      - '.github/workflows/google-badge-collector-tests.yml'
+permissions:
+  contents: read
+jobs:
+  synthetic:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Install existing pinned parser and test runner
+        run: python3 -m pip install --disable-pip-version-check lxml==6.1.1 playwright==1.62.0
+      - name: Require native Chromium
+        run: command -v google-chrome || command -v chromium
+      - name: Test earned badge parsing and native expand fixture
+        working-directory: backend/portfolio-free/worker
+        run: python3 -m unittest -v test_badges.py
