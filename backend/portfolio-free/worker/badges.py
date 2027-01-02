@@ -72,7 +72,7 @@ def google_badges(html):
         identity=asset if artwork_counts[asset]==1 else asset+"\0"+title
         out.append({"platform":"google","id":hashlib.sha256(identity.encode()).hexdigest()[:24],
                     "title":title+(" · x"+str(counter) if counter and counter>1 else ""),
-                    "description":date,"image":asset,**({"counter":counter} if counter else {})})
+                    "description":"","earnedDate":datetime.strptime(date,"%b %d, %Y").date().isoformat(),"image":asset,**({"counter":counter} if counter else {})})
     return out
 
 def collect_google_page(page):
@@ -96,7 +96,45 @@ def collect_google_page(page):
         if expand.is_visible():raise RuntimeError("Google badge expansion incomplete")
     snapshot=page.content()
     if page.locator("h4.badge-title").count()<initial:raise RuntimeError("Google badge grid changed during read")
-    return google_badges(snapshot)
+    records=google_badges(snapshot)
+    return enrich_google_details(page,records)
+
+def enrich_google_details(page,records):
+    """Read exact public detail dialogs, with title, artwork and date verification."""
+    for record in records:
+        title=record["title"]
+        if record.get("counter",0)>1:title=title.removesuffix(" · x"+str(record["counter"]))
+        # Match the card before opening; shared artwork is not identity.
+        candidates=page.locator(".badge").filter(has=page.get_by_role("heading",name=title,exact=True))
+        matching=[card for card in candidates.all() if card.locator(".badge-icon-wrapper img").count()==1 and card.locator(".badge-icon-wrapper img").get_attribute("src")==record["image"]]
+        if len(matching)!=1:raise RuntimeError("Google detail card identity ambiguous")
+        button=matching[0].get_by_role("button",name=title,exact=True)
+        if button.count()!=1:raise RuntimeError("Google detail control ambiguous")
+        dialog=page.locator("dialog[open]:has(.badge-details-modal-title)")
+        if dialog.count():raise RuntimeError("Unexpected previously open Google detail")
+        button.click(timeout=4000)
+        dialog.wait_for(state="visible",timeout=8000)
+        if dialog.count()!=1:raise RuntimeError("Google detail dialog ambiguous")
+        heading=dialog.locator(".badge-details-modal-title")
+        subtitle=dialog.locator(".badge-details-modal-subtitle")
+        image=dialog.locator(".badge-details-modal-image img")
+        description=dialog.locator(".badge-details-modal-description")
+        if heading.count()!=1 or subtitle.count()!=1 or image.count()!=1 or description.count()!=1:
+            raise RuntimeError("Google detail incomplete")
+        expected_date=datetime.strptime(record["earnedDate"],"%Y-%m-%d").date()
+        raw_date=subtitle.inner_text(timeout=3000).strip()
+        try:actual_date=datetime.strptime(raw_date.removeprefix("Earned "),"%b %d, %Y").date()
+        except ValueError:raise RuntimeError("Google detail date invalid")
+        body=text(description.inner_text(timeout=3000),1000)
+        if heading.inner_text(timeout=3000).strip()!=title or not raw_date.startswith("Earned ") or actual_date!=expected_date or image.get_attribute("src")!=record["image"] or not body:
+            raise RuntimeError("Google detail identity mismatch or missing official description")
+        record["description"]=body
+        close=dialog.get_by_role("button",name="Close",exact=True)
+        if close.count()!=1:raise RuntimeError("Google detail close control ambiguous")
+        close.click(timeout=3000)
+        dialog.wait_for(state="hidden",timeout=5000)
+    return records
+
 
 def github_unlock_date(value):
     """Return an ISO calendar date only from a valid official UTC datetime."""
@@ -139,6 +177,14 @@ def enrich_github_dates(records):
                     date=select_github_date(entries,record.get("tier",""))
                     if date:
                         record["earnedDate"]=date
+                    panel=page.locator("details[open].js-achievement-card-details")
+                    if panel.count()==1:
+                        headings=panel.locator("h3").all()
+                        if len(headings)==2 and headings[-1].inner_text(timeout=1000).strip()==title:
+                            official=headings[-1].locator("xpath=../following-sibling::div[1]")
+                            if official.count()==1:
+                                explanation=text(official.inner_text(timeout=1000),1000)
+                                if explanation:record["description"]=explanation
                 except Exception:
                     pass
                 finally:
