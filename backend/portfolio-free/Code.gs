@@ -460,7 +460,7 @@ function doPost(e){
  }catch(_){return fail()}
 }
 function portfolioChanged(e){
- if(e&&e.range&&!['CV','Belgeler'].includes(e.range.getSheet().getName()))return;
+ if(e&&e.range&&!['CV','Belgeler','Kurum İkonları'].includes(e.range.getSheet().getName()))return;
  try{
   const active=new Set(rows().map(r=>r.id)),props=P(),saved=props.getProperties();
   for(const key of Object.keys(saved)){if(key.startsWith('READY_')&&!active.has(key.slice(6))){const m=readReady(key.slice(6));props.deleteProperty(key);if(m)trashCache(m.folder)}}
