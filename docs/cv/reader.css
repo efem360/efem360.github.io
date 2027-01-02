@@ -42,3 +42,5 @@ header{height:31px;flex-basis:31px;padding:1px 6px}.home{height:27px;width:28px}
 
 .controls button,.page-turn{touch-action:manipulation}
 .qr-page-choice{display:flex;gap:4px;width:145px;justify-content:center}.qr-page-choice[hidden]{display:none}.qr-page-choice button{flex:1;min-width:0;padding:4px 2px;border:1px solid #53788d;border-radius:5px;background:#163147;color:#bdd8e3;font:10px/1.2 system-ui,sans-serif;cursor:pointer;touch-action:manipulation}.qr-page-choice button[aria-pressed="true"]{border-color:#67d4c7;color:#eaffff;background:#24545a}.qr-page-choice button:focus-visible{outline:2px solid #8de7d9;outline-offset:1px}
+
+#page-sound{font-size:15px;font-weight:600}#page-sound[aria-pressed="true"]{background:#152b3e;border-color:#3b586f;color:#dfedf7}
