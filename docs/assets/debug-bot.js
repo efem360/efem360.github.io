@@ -28,17 +28,24 @@
   const key='efem360.debugbot.mode';
   let mode='active';try{const m=localStorage.getItem(key);if(['active','paused','minimized'].includes(m))mode=m}catch{}
   let timer=0,bubbleTimer=0,sequenceTimer=0,raf=0,posIndex=0,tipIndex=0,quizIndex=0,profileIndex=0,phase=0,open=false,tab='tip',blocked=false,preloaded=false,hovered=false,lastTravelFrom=null,goalIndex=0,scrollTimer=0,catchupTimer=0,scrolling=false,lastScrollY=window.scrollY,lastKnown=null;
-  let pressState=null,holdTimer=0,suppressClick=false,speechUntil=0,walkTimer=0;
+  let pressState=null,holdTimer=0,suppressClick=false,speechUntil=0,walkTimer=0,borrow=null,returningClone=null,borrowTimer=0,lastBorrow=Date.now(),lastTip=0;
   function save(){try{localStorage.setItem(key,mode)}catch{}}
-  function stopWalk(){clearTimeout(walkTimer);walkTimer=0;shell.classList.remove('walking');shell.style.removeProperty('--walk-duration')}
-  function clear(){clearTimeout(timer);clearTimeout(bubbleTimer);clearTimeout(sequenceTimer);stopWalk();timer=0;bubbleTimer=0;sequenceTimer=0;speechUntil=0;bubble.hidden=true}
+  function stopWalk(){clearTimeout(walkTimer);walkTimer=0;shell.classList.remove('walking','running','flying');shell.style.removeProperty('--walk-duration');shell.style.removeProperty('--flight-duration')}
+  function clear(){cancelBorrow();clearTimeout(timer);clearTimeout(bubbleTimer);clearTimeout(sequenceTimer);stopWalk();timer=0;bubbleTimer=0;sequenceTimer=0;speechUntil=0;bubble.hidden=true}
   // Keep each autonomous journey on one ground line and match the foot cycle to distance.
-  const walkDuration=(fromX,toX)=>Math.max(360,Math.round(Math.abs(toX-fromX)*1000/105));
-  function beginWalk(from,to){
-    stopWalk();const duration=walkDuration(from.x,to.x);
+  const walkDuration=(fromX,toX,speed=105)=>Math.max(360,Math.round(Math.abs(toX-fromX)*1000/speed));
+  function beginWalk(from,to,speed=105){
+    stopWalk();const duration=walkDuration(from.x,to.x,speed);
     shell.classList.add('no-travel');shell.style.transform='translate3d('+from.x+'px,'+from.y+'px,0)';shell.getBoundingClientRect();
-    shell.style.setProperty('--walk-duration',duration+'ms');shell.classList.add('walking');shell.classList.remove('no-travel');
+    shell.style.setProperty('--walk-duration',duration+'ms');shell.classList.add('walking');if(speed>105)shell.classList.add('running');shell.classList.remove('no-travel');
     pose(to.x>=from.x?'walk-right':'walk-left');
+    walkTimer=setTimeout(()=>{stopWalk();if(!open&&!scrolling&&!pressState)pose('idle')},duration+40);
+    return duration;
+  }
+  function beginFlight(from,to){
+    stopWalk();const duration=Math.max(480,Math.min(950,Math.round(Math.hypot(to.x-from.x,to.y-from.y)*1.25)));
+    shell.classList.add('no-travel');shell.style.transform='translate3d('+from.x+'px,'+from.y+'px,0)';shell.getBoundingClientRect();
+    shell.style.setProperty('--flight-duration',duration+'ms');shell.classList.add('flying');shell.classList.remove('no-travel');pose('jump');
     walkTimer=setTimeout(()=>{stopWalk();if(!open&&!scrolling&&!pressState)pose('idle')},duration+40);
     return duration;
   }
@@ -78,7 +85,7 @@
     if(shell.hidden)return;
     const r=shell.getBoundingClientRect();stopWalk();shell.classList.add('no-travel');shell.style.transform='translate3d('+r.left+'px,'+r.top+'px,0)';
   }
-  function choosePosition(moving=false,catchup=false){
+  function choosePosition(moving=false,catchup=false,fast=false){
     const minimized=mode==='minimized';
     const size=minimized?42:parseFloat(getComputedStyle(shell).getPropertyValue('--bot-size'))||82;
     const maxX=innerWidth-size-8,maxY=innerHeight-size-8;
@@ -101,7 +108,7 @@
     const visible=!shell.hidden&&within(current);
     const origin=!shell.hidden?{x:current.left,y:current.top}:lastKnown;
     if(origin)lastKnown={x:origin.x,y:origin.y};
-    let chosen=null,travel=false;
+    let chosen=null,travel=false,flight=false;
     if(moving&&visible&&!minimized){
       // Walk left or right on the current document ground line; do not fly
       // diagonally between arbitrary screen regions. Text is passable, controls are not.
@@ -134,8 +141,9 @@
         if(catchup&&chosen&&origin&&!minimized&&!media.matches&&mode==='active'&&within(box(origin.x,origin.y,size))){
           const reachable=safe.filter(p=>Math.abs(p.y-origin.y)<=1&&pathSafe(origin.x,origin.y,p.x,origin.y,size,settleObstacles,true));
           if(reachable.length){chosen={x:reachable[0].x,y:origin.y};travel=Math.abs(chosen.x-origin.x)>3}
-          // If scrolling carried the robot to an unsafe or off-screen line,
-          // settle without a vertical flight; subsequent movement is on foot.
+        }else if(catchup&&chosen&&origin&&!minimized&&!media.matches&&mode==='active'&&(origin.y+size<=0||origin.y>=innerHeight)){
+          // Only a character genuinely left off-screen by scrolling may fly back.
+          flight=true;travel=true;
         }
       }
     }
@@ -147,12 +155,12 @@
     if(travel&&origin){
       shell.hidden=false;dock.hidden=true;
       if(catchup)shell.classList.add('catching-up');
-      duration=beginWalk(origin,chosen);
+      duration=flight?beginFlight(origin,chosen):beginWalk(origin,chosen,fast?260:105);
       if(catchup){clearTimeout(catchupTimer);catchupTimer=setTimeout(()=>{shell.classList.remove('catching-up');if(!open&&!scrolling){pose('idle');schedule()}},duration+60)}
     }
     target.style.transform='translate3d('+chosen.x+'px,'+chosen.y+'px,0)';
     shell.hidden=minimized;dock.hidden=!minimized;lastKnown={x:chosen.x,y:chosen.y};
-    return {...chosen,travel,duration,direction:chosen.x>=(origin?.x??current.left)?'walk-right':'walk-left'};
+    return {...chosen,travel,flight,duration,direction:chosen.x>=(origin?.x??current.left)?'walk-right':'walk-left'};
   }
   function placeSpeech(el,interactive=false){
     if(shell.hidden)return false;
@@ -246,9 +254,62 @@
     pause.setAttribute('aria-pressed',String(mode==='paused'));
     pause.disabled=media.matches;if(open){panel.hidden=false;placeSpeech(panel,true)}
   }
+  // Borrow only a decorative, explicitly allowlisted local token. Never clone or
+  // move the source node, copy form values, navigate, or intercept its events.
+  const borrowLabels=new Set(['AUTOMATION','AI','NODE.JS','REACT','JAVASCRIPT','OPEN SOURCE','SPEECH APPS']);
+  function decorativeLabel(node){
+    if(node.closest('a,button,summary,input,select,textarea,[tabindex],[contenteditable]'))return '';
+    const text=node.textContent.trim();
+    if(node.matches('.skill-number[aria-hidden="true"]'))return /^0[1-8]$/.test(text)?text:'';
+    return node.matches('.hero-art .floating > span:last-child')&&borrowLabels.has(text)?text:'';
+  }
+  function cancelBorrow(){
+    clearTimeout(borrowTimer);borrowTimer=0;
+    if(borrow){borrow.clone?.remove();borrow=null;}
+    returningClone?.remove();returningClone=null;
+    shell.classList.remove('carrying');
+  }
+  function returnBorrow(flee=false){
+    if(!borrow)return false;
+    const item=borrow;const clone=item.clone;const from=clone?.getBoundingClientRect();const to=item.node.isConnected?item.node.getBoundingClientRect():null;
+    clearTimeout(borrowTimer);borrowTimer=0;borrow=null;shell.classList.remove('carrying');
+    if(clone&&from&&to&&!media.matches&&!document.hidden&&!blocked&&to.bottom>0&&to.top<innerHeight){
+      returningClone?.remove();returningClone=clone;document.body.append(clone);clone.classList.add('returning');clone.style.left=from.left+'px';clone.style.top=from.top+'px';clone.getBoundingClientRect();
+      clone.style.transform='translate3d('+(to.left-from.left)+'px,'+(to.top-from.top)+'px,0)';setTimeout(()=>{clone.remove();if(returningClone===clone)returningClone=null},500);
+    }else clone?.remove();
+    if(flee&&!open&&!blocked&&!document.hidden&&!media.matches){freeze();const p=choosePosition(true,false,true);schedule(p?.travel?p.duration+400:1000)}else schedule(900);
+    return true;
+  }
+  function tryBorrow(){
+    if(borrow||Date.now()-lastBorrow<45000||open||blocked||scrolling||pressState||media.matches||document.hidden||shell.hidden)return false;
+    const r=shell.getBoundingClientRect(),size=r.width,controls=blockers(false);let best=null;
+    for(const node of document.querySelectorAll('.hero-art .floating > span:last-child,.skill-number[aria-hidden="true"]')){
+      const label=decorativeLabel(node);if(!label||!node.getClientRects().length||getComputedStyle(node).visibility!=='visible')continue;
+      const n=node.getBoundingClientRect();if(!within(n)||Math.abs(n.top+n.height/2-(r.top+r.height/2))>size*.9)continue;
+      for(const x of [n.left-size-10,n.right+10]){
+        const p={x,y:r.top};if(Math.abs(x-r.left)<10||!rectSafe(box(x,p.y,size),controls)||!pathSafe(r.left,r.top,x,p.y,size,controls,true))continue;
+        const distance=Math.abs(x-r.left);if(!best||distance<best.distance)best={node,label,p,distance};
+      }
+    }
+    if(!best)return false;
+    lastBorrow=Date.now();borrow={node:best.node,label:best.label,clone:null};
+    const duration=beginWalk({x:r.left,y:r.top},best.p);shell.style.transform='translate3d('+best.p.x+'px,'+best.p.y+'px,0)';
+    borrowTimer=setTimeout(()=>{
+      if(!borrow||!borrow.node.isConnected||blocked||document.hidden||scrolling||media.matches){cancelBorrow();schedule();return}
+      pose('inspect');borrowTimer=setTimeout(()=>{
+        if(!borrow||!borrow.node.isConnected||blocked||document.hidden||scrolling||media.matches){cancelBorrow();schedule();return}
+        const clone=make('span','debugbot-borrowed',borrow.label);clone.setAttribute('aria-hidden','true');clone.addEventListener('click',e=>{e.stopPropagation();returnBorrow(true)});
+        // The little prop appears at its source and lifts into the robot's grasp.
+        const n=borrow.node.getBoundingClientRect(),parent=shell.getBoundingClientRect();clone.style.setProperty('--lift-x',(n.left-parent.left)+'px');clone.style.setProperty('--lift-y',(n.top-parent.top)+'px');
+        shell.append(clone);borrow.clone=clone;shell.classList.add('carrying');pose('surprised');
+        borrowTimer=setTimeout(()=>{if(!borrow)return;const p=choosePosition(true,false,true);borrowTimer=setTimeout(()=>returnBorrow(false),Math.min(6500,Math.max(2300,(p?.duration||0)+1600)));},450);
+      },850);
+    },duration+70);
+    return true;
+  }
   function schedule(delay=750){
     clearTimeout(timer);timer=0;
-    if(!pressState&&!open&&!blocked&&!document.hidden&&!hovered&&!scrolling&&!shell.classList.contains('catching-up')&&mode==='active'&&!media.matches){
+    if(!borrow&&!pressState&&!open&&!blocked&&!document.hidden&&!hovered&&!scrolling&&!shell.classList.contains('catching-up')&&mode==='active'&&!media.matches){
       const remaining=bubble.hidden?0:Math.max(0,speechUntil-Date.now())+350;
       timer=setTimeout(tick,Math.max(delay,remaining));
     }
@@ -256,6 +317,7 @@
   function tick(){
     if(pressState||open||blocked||document.hidden||hovered||scrolling||shell.classList.contains('catching-up')||mode!=='active'||media.matches){clear();return}
     if(!bubble.hidden&&Date.now()<speechUntil){schedule();return}
+    if(tryBorrow())return;
     const routines=[
       {move:true},{pose:'inspect',text:tipSmall},{pose:'typing',text:tipHello},
       {pose:'repair',text:tipSmall},{move:true},{pose:'tablet',text:tipNames},
@@ -267,7 +329,7 @@
       bubble.hidden=true;const p=choosePosition(true);if(!p?.travel)pose('tablet');
       schedule(p?.travel?p.duration+180:1800);
     }else{
-      pose(step.pose);const duration=showBubble(step.text);schedule(duration?duration+350:1800);
+      pose(step.pose);const duration=Date.now()-lastTip>=20000?showBubble(step.text):0;if(duration)lastTip=Date.now();schedule(duration?duration+350:1800);
     }
   }
   function closePanel(focus=true){
@@ -328,6 +390,7 @@
   function beginHold(e,button,node){
     if(blocked||pressState||e.isPrimary===false||e.button!==0)return;
     suppressClick=false;
+    if(borrow?.clone){e.preventDefault();suppressClick=true;returnBorrow(true);return}
     const r=node.getBoundingClientRect();
     if(node===shell)freeze();
     clear();clearTimeout(scrollTimer);clearTimeout(catchupTimer);
@@ -366,7 +429,7 @@
     // The synthetic pointer click after a hold must never open or close the panel.
     // Keyboard-generated clicks (detail 0, no pointer type) remain accessible.
     if(suppressClick&&(e.detail!==0||e.pointerType)){suppressClick=false;e.preventDefault();e.stopPropagation();return}
-    suppressClick=false;showPanel();
+    suppressClick=false;if(borrow?.clone){returnBorrow(true);return}showPanel();
   }
   for(const [button,node] of [[toggle,shell],[dock,dock]]){
     button.addEventListener('pointerdown',e=>beginHold(e,button,node));
@@ -384,7 +447,7 @@
   pause.addEventListener('click',()=>{if(media.matches)return;mode=mode==='paused'?'active':'paused';save();clear();pose('idle');render();pause.focus()});
   minimize.addEventListener('click',()=>{mode='minimized';save();clear();closePanel(false);choosePosition(false);if(!dock.hidden)dock.focus()});
   for(const [name,b] of [['tip',tipTab],['quiz',quizTab],['profiles',profileTab]])b.addEventListener('click',()=>{tab=name;poseSequence(name==='quiz'?['question','tablet-think']:name==='profiles'?['phone','whisper','show-phone']:['read','think']);render()});
-  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&open){e.preventDefault();closePanel()}});
+  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&borrow){e.preventDefault();returnBorrow(false)}else if(e.key==='Escape'&&open){e.preventDefault();closePanel()}});
   document.addEventListener('visibilitychange',refresh);
   document.addEventListener('toggle',e=>{if(e.target.matches?.('.language-switch,.country-switch'))refresh()},true);
   const consent=document.querySelector('#analytics-consent');if(consent)new MutationObserver(refresh).observe(consent,{attributes:true,attributeFilter:['hidden']});

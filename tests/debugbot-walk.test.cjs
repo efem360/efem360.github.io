@@ -26,8 +26,14 @@ test('walking path will not cross interactive blockers even when the target lies
 test('initial positioning settles at the lowest safe ground line without travel',()=>{
  const f=fixture({x:-100,y:-100,hidden:true});const p=f.choose(false,false);assert.equal(p.travel,false);assert.equal(p.y,800-76-8);assert.ok(f.classes.has('no-travel'));assert.ok(!f.classes.has('walking'));
 });
-test('offscreen scrolling safely settles without a vertical flying animation',()=>{
- const f=fixture({x:500,y:-90});const p=f.choose(false,true);assert.equal(p.travel,false);assert.ok(p.y>=76);assert.ok(!f.classes.has('walking'));assert.ok(f.classes.has('no-travel'));
+test('offscreen scrolling uses only the explicit, bounded catch-up flight',()=>{
+ const f=fixture({x:500,y:-90});const p=f.choose(false,true);assert.equal(p.travel,true);assert.equal(p.flight,true);assert.ok(p.y>=76);assert.ok(!f.classes.has('walking'));assert.ok(f.classes.has('flying'));assert.equal(f.shell.dataset.pose,'jump');assert.ok(p.duration>=480&&p.duration<=950);const t=[...f.timers.values()].find(t=>t.ms===p.duration+40);assert.ok(t);t.fn();assert.ok(!f.classes.has('flying'));
+});
+test('visible ordinary placement never activates flight and reduced-motion offscreen settles',()=>{
+ const f=fixture({x:500,y:640});assert.equal(f.choose(false,true).flight,false);const g=fixture({x:500,y:-90,reduced:true});assert.equal(g.choose(false,true).flight,false);assert.ok(!g.classes.has('flying'));
+});
+test('brief fleeing uses a faster horizontal walk without a flight',()=>{
+ const f=fixture();const p=f.context.choose(true,false,true);assert.ok(p.travel);assert.equal(p.flight,false);assert.equal(p.y,640);assert.ok(f.classes.has('running'));assert.ok(p.duration<f.context.duration(500,p.x));
 });
 test('freezing a moving robot for drag stops gait and retains exact current position',()=>{
  const f=fixture();f.choose(true,false);const before=f.position();f.context.freeze();assert.deepEqual(f.position(),before);assert.ok(!f.classes.has('walking'));assert.ok(f.classes.has('no-travel'));assert.equal(f.timers.size,0);
@@ -39,4 +45,9 @@ test('CSS alternates original two foot poses with stationary vertical baseline a
  assert.match(css,/@keyframes debugbot-footsteps\{0%,49\.999%\{background-position:33\.333% 0\}50%,100%\{background-position:66\.666% 0\}\}/);
  assert.match(css,/\.debugbot-shell\.walking\[data-pose="walk-right"\] \.debugbot-sprite\{transform:scaleX\(-1\)\}/);
  assert.doesNotMatch(css,/@keyframes debugbot-run/);assert.match(css,/prefers-reduced-motion:reduce\)\{\.debugbot-shell\.walking \.debugbot-sprite\{animation:none!important/);
+});
+
+test('borrow candidates allow only known inert decorative labels and reject interactive or arbitrary text',()=>{
+ const chunk=source.slice(source.indexOf('  const borrowLabels='),source.indexOf('  function cancelBorrow()'));const ctx=vm.createContext({});vm.runInContext(chunk+'\nglobalThis.label=decorativeLabel;',ctx);const node=(text,kind,control=false)=>({textContent:text,closest:()=>control?{}:null,matches:s=>s===kind});
+ const hero='.hero-art .floating > span:last-child',number='.skill-number[aria-hidden="true"]';assert.equal(ctx.label(node('AI',hero)), 'AI');assert.equal(ctx.label(node('01',number)), '01');assert.equal(ctx.label(node('99',number)), '');assert.equal(ctx.label(node('PRIVATE VALUE',hero)), '');assert.equal(ctx.label(node('AI',hero,true)), '');assert.equal(ctx.label(node('AI','other')), '');
 });
