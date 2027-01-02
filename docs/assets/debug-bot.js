@@ -14,21 +14,21 @@
   // Independent, versioned public project facts; a missing locale never falls back to another language.
   let factWords=null;
   void(async()=>{try{const r=await fetch('/assets/debug-bot-facts.json?v=6ee04ff7bab8e1ac',{credentials:'omit'});if(r.ok){const all=await r.json(),a=all[document.documentElement.lang];if(Array.isArray(a)&&a.length===27&&a.every(v=>typeof v==='string'&&v.trim())&&new Set(a.slice(1)).size===26)factWords=a}}catch{}})();
-  const factProjects=[['gmh','Google Master Hub'],['ytmh','YouTube Master Hub'],['scripts','Tampermonkey Scripts'],['speech','Turkish Speech Synthesizer'],['instagram','Instagram Panel']];
+  const factProjects=[['gmh','Google Master Hub','https://github.com/efem360/Google-Master-Hub'],['ytmh','YouTube Master Hub','https://github.com/efem360/YouTube-Master-Hub'],['scripts','Tampermonkey Scripts','https://github.com/efem360/Tampermonkey-Scripts'],['speech','Turkish Speech Synthesizer','https://github.com/efem360/Turkish-Speech-Synthesizer'],['instagram','Instagram Panel',null]];
   function projectForFact(i){return factProjects[i<6?0:i<14?1:i<19?2:i<25?3:4]}
   function makeFactDeck(count,last=-1,random=Math.random){
     const deck=Array.from({length:count},(_,i)=>i);for(let i=deck.length-1;i>0;i--){const j=Math.floor(random()*(i+1));[deck[i],deck[j]]=[deck[j],deck[i]]}
     if(deck.length>1&&deck[0]===last)[deck[0],deck[1]]=[deck[1],deck[0]];return deck;
   }
   let factDeck=[],lastFact=-1;
-  function nextFact(){if(!factWords)return null;if(!factDeck.length)factDeck=makeFactDeck(26,lastFact);const index=factDeck[0];const [project,label]=projectForFact(index);return {index,project,label,lead:factWords[0],text:factWords[index+1]}}
+  function nextFact(){if(!factWords)return null;if(!factDeck.length)factDeck=makeFactDeck(26,lastFact);const index=factDeck[0];const [project,label,url]=projectForFact(index);return {index,project,label,url,lead:factWords[0],text:factWords[index+1]}}
 
   const make=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e};
   const button=(cls,text,label)=>{const b=make('button',cls,text);b.type='button';if(label)b.setAttribute('aria-label',label);return b};
   const shell=make('div','debugbot-shell no-travel');shell.hidden=true;shell.dataset.pose='idle';
   const toggle=button('debugbot-toggle',undefined,openText);toggle.setAttribute('aria-controls','debugbot-panel');toggle.setAttribute('aria-expanded','false');toggle.append(make('span','debugbot-sprite'));shell.append(toggle);
   const dock=button('debugbot-dock',undefined,openText);dock.hidden=true;dock.append(make('span','debugbot-sprite'));
-  const bubble=make('div','debugbot-bubble');bubble.hidden=true;bubble.setAttribute('aria-hidden','true');
+  const bubble=make('div','debugbot-bubble');bubble.hidden=true;bubble.setAttribute('role','group');bubble.setAttribute('aria-live','off');
   const panel=make('section','debugbot-panel');panel.id='debugbot-panel';panel.hidden=true;panel.setAttribute('aria-labelledby','debugbot-title');
   const heading=make('div','debugbot-heading');const title=make('h2',undefined,'Debug Bot');title.id='debugbot-title';
   const close=button('debugbot-close','×',closeText);close.title=closeText;heading.append(title);panel.dataset.pose='idle';
@@ -40,10 +40,10 @@
   const key='efem360.debugbot.mode';
   let mode='active';try{const m=localStorage.getItem(key);if(['active','paused','minimized'].includes(m))mode=m}catch{}
   let timer=0,bubbleTimer=0,sequenceTimer=0,raf=0,posIndex=0,tipIndex=0,quizIndex=0,profileIndex=0,phase=0,open=false,tab='tip',blocked=false,preloaded=false,hovered=false,lastTravelFrom=null,goalIndex=0,scrollTimer=0,catchupTimer=0,scrolling=false,lastScrollY=window.scrollY,lastKnown=null;
-  let pressState=null,holdTimer=0,suppressClick=false,speechUntil=0,walkTimer=0,borrow=null,returningItem=null,borrowTimer=0,returnTimer=0,fleeTimer=0,lastBorrow=Date.now(),lastTip=0;
+  let pressState=null,holdTimer=0,suppressClick=false,speechUntil=0,walkTimer=0,borrow=null,returningItem=null,borrowTimer=0,returnTimer=0,fleeTimer=0,lastBorrow=Date.now(),lastTip=0,speechPaused=false,speechPointer=false,speechFocus=false,speechRemaining=0;
   function save(){try{localStorage.setItem(key,mode)}catch{}}
   function stopWalk(){clearTimeout(walkTimer);walkTimer=0;shell.classList.remove('walking','running','flying');shell.style.removeProperty('--walk-duration');shell.style.removeProperty('--flight-duration')}
-  function clear(keepCarry=false){if(keepCarry){clearTimeout(borrowTimer);borrowTimer=0}else cancelBorrow();clearTimeout(fleeTimer);fleeTimer=0;clearTimeout(timer);clearTimeout(bubbleTimer);clearTimeout(sequenceTimer);stopWalk();timer=0;bubbleTimer=0;sequenceTimer=0;speechUntil=0;bubble.hidden=true}
+  function clear(keepCarry=false){if(keepCarry){clearTimeout(borrowTimer);borrowTimer=0}else cancelBorrow();clearTimeout(fleeTimer);fleeTimer=0;clearTimeout(timer);clearTimeout(bubbleTimer);clearTimeout(sequenceTimer);stopWalk();timer=0;bubbleTimer=0;sequenceTimer=0;dismissSpeech()}
   // Keep each autonomous journey on one ground line and match the foot cycle to distance.
   const walkDuration=(fromX,toX,speed=105,fromY=0,toY=0)=>Math.max(360,Math.round(Math.hypot(toX-fromX,toY-fromY)*1000/speed));
   function beginWalk(from,to,speed=105,arrival='idle'){
@@ -74,7 +74,7 @@
     const selectors=avoidText?'a[href],button,summary,input,select,textarea,[tabindex="0"],header,h1,h2,h3,p,li,dt,dd':'a[href],button,summary,input,select,textarea,[tabindex="0"],header';
     const out=[];
     for(const e of document.querySelectorAll(selectors)){
-      if(shell.contains(e)||panel.contains(e)||dock===e||bubble===e||e.hidden||!e.getClientRects().length)continue;const closed=e.closest('details:not([open])');if(closed&&!e.closest('summary'))continue;if(getComputedStyle(e).visibility!=='visible')continue;
+      if(shell.contains(e)||panel.contains(e)||dock===e||bubble.contains(e)||e.hidden||!e.getClientRects().length)continue;const closed=e.closest('details:not([open])');if(closed&&!e.closest('summary'))continue;if(getComputedStyle(e).visibility!=='visible')continue;
       const r=e.getBoundingClientRect();
       if(r.width&&r.height&&r.top<innerHeight&&r.bottom>0&&r.left<innerWidth&&r.right>0)out.push(r);
     }
@@ -250,16 +250,30 @@
     const words=text.trim().split(/\s+/u).filter(Boolean).length;
     return Math.max(10000,Math.min(22000,3300+Math.max(chars*115,words*620)));
   }
+  function dismissSpeech(){
+    const wasFocused=bubble.contains(document.activeElement);clearTimeout(bubbleTimer);bubbleTimer=0;speechUntil=0;speechPaused=false;speechPointer=false;speechFocus=false;speechRemaining=0;bubble.hidden=true;
+    if(wasFocused&&!document.hidden&&!blocked&&!shell.hidden)toggle.focus({preventScroll:true});
+  }
+  function armSpeech(ms){clearTimeout(bubbleTimer);speechUntil=Date.now()+ms;bubbleTimer=setTimeout(()=>{dismissSpeech();schedule(350)},ms)}
+  function pauseSpeech(){
+    if(bubble.hidden||speechPaused)return;speechPaused=true;speechRemaining=Math.max(1000,speechUntil-Date.now());speechUntil=Infinity;clearTimeout(bubbleTimer);bubbleTimer=0;clearTimeout(timer);timer=0;
+  }
+  function resumeSpeech(){if(!speechPaused||speechPointer||speechFocus||bubble.hidden)return;speechPaused=false;armSpeech(speechRemaining);speechRemaining=0;schedule()}
+  bubble.addEventListener('focusin',()=>{speechFocus=true;pauseSpeech()});
+  bubble.addEventListener('focusout',e=>{if(!bubble.contains(e.relatedTarget)){speechFocus=false;resumeSpeech()}});
+  function projectFactLabel(fact){
+    if(!fact.url)return make('span','debugbot-fact-project',fact.label);
+    const a=make('a','debugbot-fact-project',fact.label);a.href=fact.url;a.target='_blank';a.rel='noopener noreferrer';
+    a.addEventListener('pointerenter',()=>{speechPointer=true;pauseSpeech()});a.addEventListener('pointerleave',()=>{speechPointer=false;resumeSpeech()});a.addEventListener('click',e=>e.stopPropagation());return a;
+  }
   function showBubble(fact){
     if(!fact||open||blocked||mode!=='active'||media.matches||document.hidden||shell.hidden)return 0;
     freeze();
-    bubble.replaceChildren(make('span','debugbot-fact-lead',fact.lead),make('span','debugbot-fact-project',fact.label),make('span','debugbot-fact-text',fact.text));bubble.dataset.project=fact.project;bubble.dataset.fact=String(fact.index);bubble.hidden=false;
+    bubble.replaceChildren(make('span','debugbot-fact-lead',fact.lead),projectFactLabel(fact),make('span','debugbot-fact-text',fact.text));bubble.dataset.project=fact.project;bubble.dataset.fact=String(fact.index);bubble.hidden=false;
     if(!placeSpeech(bubble))return 0;
     factDeck.shift();lastFact=fact.index;
     const duration=readingDuration([fact.lead,fact.label,fact.text].join(' '));
-    speechUntil=Date.now()+duration;
-    clearTimeout(bubbleTimer);
-    bubbleTimer=setTimeout(()=>{bubble.hidden=true;speechUntil=0;bubbleTimer=0},duration);
+    armSpeech(duration);
     return duration;
   }
   const tips=[{text:tipHello,code:'console.log("Hello world!");'},{text:tipSmall,code:'console.assert(2 + 3 === 5);'},{text:tipNames,code:'const totalPrice = 10 + 5;'}];
@@ -368,13 +382,14 @@
   }
   function schedule(delay=750){
     clearTimeout(timer);timer=0;
-    if(!borrow&&!pressState&&!open&&!blocked&&!document.hidden&&!hovered&&!scrolling&&!shell.classList.contains('catching-up')&&mode==='active'&&!media.matches){
+    if(!speechPaused&&!borrow&&!pressState&&!open&&!blocked&&!document.hidden&&!hovered&&!scrolling&&!shell.classList.contains('catching-up')&&mode==='active'&&!media.matches){
       const remaining=bubble.hidden?0:Math.max(0,speechUntil-Date.now())+350;
       timer=setTimeout(tick,Math.max(delay,remaining));
     }
   }
   function tick(){
     if(pressState||open||blocked||document.hidden||hovered||scrolling||shell.classList.contains('catching-up')||mode!=='active'||media.matches){clear();return}
+    if(speechPaused)return;
     if(!bubble.hidden&&Date.now()<speechUntil){schedule();return}
     if(tryBorrow())return;
     const routines=[
@@ -406,7 +421,7 @@
     if(blocked||document.hidden){finishHold(null,true);clear();clearTimeout(scrollTimer);clearTimeout(catchupTimer);scrolling=false;shell.classList.remove('scroll-follow','catching-up');closePanel(false);shell.hidden=true;dock.hidden=true;return}
     if(!open){preloadPoses();choosePosition(false);pose('idle');schedule()}
   }
-  function updatePlacement(){if(raf)return;raf=requestAnimationFrame(()=>{raf=0;if(!blocked&&!document.hidden&&!pressState){if(open){if(!shell.hidden)placeSpeech(panel,true)}else if(!scrolling&&!shell.classList.contains('catching-up')){if(!bubble.hidden&&Date.now()<speechUntil){if(placeSpeech(bubble))return;speechUntil=0}bubble.hidden=true;choosePosition(false)}}})}
+  function updatePlacement(){if(raf)return;raf=requestAnimationFrame(()=>{raf=0;if(!blocked&&!document.hidden&&!pressState){if(open){if(!shell.hidden)placeSpeech(panel,true)}else if(!scrolling&&!shell.classList.contains('catching-up')){if(!bubble.hidden&&Date.now()<speechUntil){if(placeSpeech(bubble))return;dismissSpeech()}bubble.hidden=true;choosePosition(false)}}})}
   function followScroll(){
     const now=window.scrollY,delta=now-lastScrollY;lastScrollY=now;
     if(!delta||blocked||document.hidden||pressState||open||mode!=='active'||media.matches){updatePlacement();return}
