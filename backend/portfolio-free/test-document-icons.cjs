@@ -1,7 +1,7 @@
 const assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs');
 const src=fs.readFileSync(__dirname+'/../../docs/assets/badges.js','utf8');
 const css=fs.readFileSync(__dirname+'/../../docs/assets/badges.css','utf8');
-const state=src.slice(src.indexOf('const documentSeenKey'),src.indexOf('let active="all"'));
+const state=src.slice(src.indexOf('const documentSeenKey'),src.indexOf('let active="google"'));
 const storage=new Map();const localStorage={getItem:key=>storage.get(key),setItem:(key,val)=>storage.set(key,val)};
 function boot(){const context=vm.createContext({localStorage});vm.runInContext(state,context);return context}
 const ctx=boot(),id='a'.repeat(32),unseen='b'.repeat(32);
